@@ -25,7 +25,7 @@ import { backendFetch, errorResponse, stepPath } from "../fixtures/backend-fetch
 // The fake backend answers every request with its fixtures (two concepts, one story).
 const input: GenerationRequest = {
   materials: [{ material: "Linear algebra notes: a linear combination scales vectors; the vector span is every combination." }],
-  campaignOptions: { genre: "fantasy" },
+  campaignOptions: {},
   storyOptions: { conceptsPerChapter: 1 },
 };
 

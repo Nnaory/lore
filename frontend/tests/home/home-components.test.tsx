@@ -220,6 +220,24 @@ describe("SavedStories", () => {
     expect(screen.getByTestId(`continue-${second.id}`).getAttribute("href")).toBe(`/play/${second.id}`);
   });
 
+  it.each(["fantasy", "modern", "science_fiction", "halloween"] as const)(
+    "shows source and progress but no genre label (campaign genre %s)",
+    async (genre) => {
+      const result = await createProject({
+        source: { file_name: "week3.pdf", file_type: "pdf" },
+        campaign: { ...dummyCampaign, genre },
+        stories: new Map([[linearStory.story_id, linearStory]]),
+      });
+      if (!result.ok) throw new Error(result.message);
+      render(<SavedStories />);
+
+      const row = await screen.findByTestId(`saved-story-${result.value.id}`);
+      const detail = row.querySelector("p.font-mono")!.textContent ?? "";
+      expect(detail).toMatch(/^week3\.pdf · \d+\/\d+ stories$/);
+      expect(row.textContent).not.toMatch(/fantasy|non-fiction|sci-fi|science|halloween/i);
+    }
+  );
+
   it("deletes in two steps, and Keep cancels", async () => {
     const user = userEvent.setup();
     const p = await save("week3.pdf");

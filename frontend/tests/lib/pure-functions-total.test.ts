@@ -3,7 +3,7 @@
  *
  * Feature: ui-redesign, Property 19: Fungsi murni baru tidak pernah melempar.
  * Covers `computeBoardScale`, `selectLayout`, `hpSquares`, `revealedCount`,
- * `revealPrefix`, `chapterSquares`, `lengthForChapters`, and `validateHomeFile`
+ * `revealPrefix`, `chapterSquares`, the `chapters_set` reducer action, and `validateHomeFile`
  * against arbitrary inputs (`NaN`, `Infinity`, negatives, 0, empty/long strings).
  *
  * **Validates: Requirements 13.3**
@@ -14,9 +14,9 @@ import { describe, expect, it } from "vitest";
 import { BOARD_SIZE, computeBoardScale, selectLayout, type StageLayout } from "@/lib/stage/board-scale";
 import { hpSquares } from "@/lib/stage/hud";
 import { revealedCount, revealPrefix, type TextMode } from "@/lib/dialogue/typewriter";
-import { chapterSquares, lengthForChapters } from "@/lib/prep/chapter-choices";
+import { chapterSquares } from "@/lib/prep/chapter-choices";
 import { validateHomeFile } from "@/lib/home/file-check";
-import type { StoryLength } from "@/lib/setup/create-form";
+import { createFormReducer, initialCreateFormState } from "@/lib/setup/create-form";
 
 const wildNumberArb = fc.oneof(
   fc.constant(Number.NaN),
@@ -37,10 +37,6 @@ const wildStringArb = fc.oneof(
 
 const layoutArb = fc.constantFrom<StageLayout>("desktop", "phone");
 const modeArb = fc.constantFrom<TextMode>("fast", "animate");
-const storyLengthArb = fc.oneof(
-  fc.constantFrom<StoryLength>("short", "medium"),
-  wildStringArb as unknown as fc.Arbitrary<StoryLength>,
-);
 
 describe("Feature: ui-redesign, Property 19: Fungsi murni baru tidak pernah melempar", () => {
   it("computeBoardScale never throws and returns ok:true with scale > 0 iff dimensions are positive and finite", () => {
@@ -68,7 +64,7 @@ describe("Feature: ui-redesign, Property 19: Fungsi murni baru tidak pernah mele
     );
   });
 
-  it("selectLayout, hpSquares, revealedCount, revealPrefix, chapterSquares, lengthForChapters, and validateHomeFile never throw", () => {
+  it("selectLayout, hpSquares, revealedCount, revealPrefix, chapterSquares, chapters_set, and validateHomeFile never throw", () => {
     fc.assert(
       fc.property(
         wildNumberArb,
@@ -76,14 +72,15 @@ describe("Feature: ui-redesign, Property 19: Fungsi murni baru tidak pernah mele
         wildStringArb,
         wildStringArb,
         modeArb,
-        storyLengthArb,
-        (n1, n2, s1, s2, mode, len) => {
+        (n1, n2, s1, s2, mode) => {
           expect(() => selectLayout(n1)).not.toThrow();
           expect(() => hpSquares(n1)).not.toThrow();
           expect(() => revealedCount(n1, n2, mode)).not.toThrow();
           expect(() => revealPrefix(s1, n1)).not.toThrow();
-          expect(() => chapterSquares(len)).not.toThrow();
-          expect(() => lengthForChapters(n1)).not.toThrow();
+          expect(() => chapterSquares(n1)).not.toThrow();
+          expect(() =>
+            createFormReducer(initialCreateFormState, { type: "chapters_set", chapters: n1 }),
+          ).not.toThrow();
           expect(() => validateHomeFile({ name: s1, size: n1, type: s2 })).not.toThrow();
         },
       ),

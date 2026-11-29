@@ -86,7 +86,6 @@ async function openGenerationScreen() {
   const file = new File(["## Vectors\nA vector has direction and size."], "notes.txt", { type: "text/plain" });
   fireEvent.change(screen.getByTestId("material-file-input"), { target: { files: [file] } });
   await screen.findByTestId("document-stats", {}, { timeout: 10_000 });
-  fireEvent.click(screen.getByTestId("genre-fantasy").querySelector("input")!);
   await act(async () => {
     fireEvent.click(screen.getByTestId("build-button"));
   });

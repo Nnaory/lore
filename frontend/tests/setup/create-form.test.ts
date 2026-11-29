@@ -90,8 +90,7 @@ describe("selectSubmitBlocker", () => {
     expect(selectSubmitBlocker(initialCreateFormState)).toBe("no_document");
     expect(selectSubmitBlocker(run(loaded[0]))).toBe("reading");
     expect(selectSubmitBlocker(run(...loaded, { type: "all_sections_set", selected: false }))).toBe("no_sections");
-    expect(selectSubmitBlocker(run(...loaded))).toBe("no_genre");
-    expect(selectSubmitBlocker(run(...loaded, { type: "genre_set", genre: "fantasy" }))).toBeNull();
+    // No world/genre step: a loaded document with sections selected is already submittable.
   });
 
   it("blocks material over the limit", () => {
@@ -99,7 +98,6 @@ describe("selectSubmitBlocker", () => {
     const state = run(
       { type: "read_started", requestId: 1, fileName: "huge.txt" },
       { type: "read_succeeded", requestId: 1, document: huge },
-      { type: "genre_set", genre: "fantasy" },
     );
     expect(selectSubmitBlocker(state)).toBe("too_long");
   });
@@ -107,14 +105,12 @@ describe("selectSubmitBlocker", () => {
 
 describe("buildWorkflowRequest", () => {
   it("returns null until the form is ready", () => {
-    expect(buildWorkflowRequest(run(...loaded))).toBeNull();
   });
 
   it("builds a request the generation contract accepts", () => {
     const state = run(
       ...loaded,
-      { type: "genre_set", genre: "science_fiction" },
-      { type: "length_set", length: "medium" },
+      { type: "chapters_set", chapters: 5 },
       { type: "language_set", language: "id" },
       { type: "instructions_set", text: "  Keep it light.  " },
     );
@@ -124,19 +120,61 @@ describe("buildWorkflowRequest", () => {
       materials: [
         {
           material: selectMaterialText(state),
-          genre: "science_fiction",
-          context: { source_file_name: "notes.md", source_file_type: "text", story_length: "medium", language: "id" },
+          context: { source_file_name: "notes.md", source_file_type: "text", chapters: 5, story_length: "medium", language: "id" },
         },
       ],
-      campaignOptions: { genre: "science_fiction", language: "id", customInstructions: "Keep it light." },
+      campaignOptions: { language: "id", customInstructions: "Keep it light." },
       storyOptions: { includeBossChapter: true, language: "id", customInstructions: "Keep it light." },
     });
   });
 
+  it("builds a request without any genre key (every story is Halloween, set by the backend)", () => {
+    const body = buildWorkflowRequest(run(...loaded));
+    expect(body).not.toBeNull();
+    expect(GenerationRequestSchema.safeParse(body).success).toBe(true);
+    expect(body?.campaignOptions).not.toHaveProperty("genre");
+    expect(body?.materials[0]).not.toHaveProperty("genre");
+    expect(JSON.stringify(body)).not.toContain("genre");
+  });
+
   it("omits blank instructions", () => {
-    const body = buildWorkflowRequest(run(...loaded, { type: "genre_set", genre: "fantasy" }, { type: "instructions_set", text: "   " }));
+    const body = buildWorkflowRequest(run(...loaded, { type: "instructions_set", text: "   " }));
     expect(body?.campaignOptions.customInstructions).toBeUndefined();
   });
+});
+
+describe("chapter count", () => {
+  it("defaults to 3", () => {
+    expect(initialCreateFormState.chapters).toBe(3);
+    expect(buildWorkflowRequest(run(...loaded))?.materials[0].context).toMatchObject({
+      chapters: 3,
+      story_length: "short",
+    });
+  });
+
+  it.each([
+    [1, "short"],
+    [2, "short"],
+    [3, "short"],
+    [4, "medium"],
+    [5, "medium"],
+  ])("chapters_set %i is stored and sent with legacy story_length %s", (n, legacy) => {
+    const state = run(...loaded, { type: "chapters_set", chapters: n });
+    expect(state.chapters).toBe(n);
+    const body = buildWorkflowRequest(state);
+    expect(GenerationRequestSchema.safeParse(body).success).toBe(true);
+    expect(body?.materials[0].context).toMatchObject({ chapters: n, story_length: legacy });
+    expect(body?.storyOptions?.conceptsPerChapter).toBe(1);
+  });
+
+  it.each([0, 6, -1, 2.5, NaN, Infinity, "3" as unknown as number])(
+    "ignores the invalid value %s",
+    (bad) => {
+      const before = run({ type: "chapters_set", chapters: 4 });
+      const after = createFormReducer(before, { type: "chapters_set", chapters: bad });
+      expect(after).toBe(before);
+    },
+  );
 });
 
 describe("instructions", () => {

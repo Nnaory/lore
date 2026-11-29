@@ -137,7 +137,7 @@ function campaignBlueprint(ids: string[]): Json {
 function request(config: StoryConfig): GenerationRequest {
   return {
     materials: [{ material: "Linear algebra notes: a linear combination scales vectors." }],
-    campaignOptions: { genre: "fantasy" },
+    campaignOptions: {},
     storyOptions: config.language === undefined ? { conceptsPerChapter: 1 } : { conceptsPerChapter: 1, language: config.language },
   };
 }
