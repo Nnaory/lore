@@ -22,7 +22,7 @@ from fastapi.testclient import TestClient
 import app.ai.campaign_planner as planner
 import app.ai.routes as routes
 from app.ai.campaign_output_parser import CandidateCampaign, parse_campaign_provider_result
-from app.ai.campaign_templates import GENRE_TEMPLATES
+from app.ai.campaign_templates import HALLOWEEN_TEMPLATE
 from app.ai.contracts.requests import PlanCampaignRequest
 from app.ai.limits import PLAN_CAMPAIGN_BODY_BYTES, AiLimits
 from app.owner import COOKIE_NAME
@@ -112,7 +112,8 @@ def test_gemini_call_carries_prompt_key_header_and_settings(
         "You are a narrative designer for educational games. Respond with JSON only."
     )
     prompt = body["contents"][0]["parts"][0]["text"]
-    assert "Genre: fantasy (ancient realms, fading magic)." in prompt
+    assert "Halloween" in prompt
+    assert "Genre:" not in prompt
     assert "Player's wishes (follow them unless unsafe): Keep it short." in prompt
     assert '"material_title": "Vectors"' in prompt
     assert '"story_id": "story_01"' in prompt
@@ -129,7 +130,7 @@ def test_partial_creative_output_keeps_template_text_for_the_rest(
     assert data["meta"]["model"] == "test-model"
     assert data["meta"]["warnings"] == []
     assert data["blueprint"]["title"] == "Only a title"
-    assert data["blueprint"]["setting"] == GENRE_TEMPLATES["fantasy"].setting
+    assert data["blueprint"]["setting"] == HALLOWEEN_TEMPLATE.setting
     cast = data["blueprint"]["characters"]
     assert [c["character_id"] for c in cast] == ["eldric", "mira", "hazel", "varr", "nyx"]
     assert [c["name"] for c in cast] == ["Eldric", "Mira", "Hazel", "Varr", "Nyx"]
@@ -238,31 +239,30 @@ def material() -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("body", "field", "message"),
     [
-        ({"options": {"genre": "fantasy"}}, "materials", "Required"),
+        ({"options": {}}, "materials", "Required"),
         (
-            {"materials": [], "options": {"genre": "fantasy"}},
+            {"materials": [], "options": {}},
             "materials",
             "at least one material is required",
         ),
         ({"materials": [material()]}, "options", "Required"),
         (
-            {"materials": [{"material_id": ""}], "options": {"genre": "fantasy"}},
+            {"materials": [{"material_id": ""}], "options": {}},
             "materials",
             "material_id must not be empty",
         ),
         (
-            {"materials": [material()], "options": {"genre": "romance"}},
-            "options",
-            "Invalid enum value. Expected 'fantasy' | 'modern' | 'science_fiction' | "
-            "'mystery' | 'historical' | 'survival' | 'horror' | 'custom', received 'romance'",
-        ),
-        (
-            {"materials": [material()], "options": {"genre": "fantasy", "tone": 123}},
+            {"materials": [material()], "options": {"genre": 5}},
             "options",
             "Expected string, received number",
         ),
         (
-            {"materials": "x", "options": {"genre": "fantasy"}},
+            {"materials": [material()], "options": {"tone": 123}},
+            "options",
+            "Expected string, received number",
+        ),
+        (
+            {"materials": "x", "options": {}},
             "materials",
             "Expected array, received string",
         ),
@@ -332,7 +332,7 @@ def test_a_realistic_largest_blueprint_fits_under_the_cap(monkeypatch: pytest.Mo
         ]
         return {**material(), "material_id": f"m{index}", "concepts": concepts}
 
-    body = {"materials": [big(i) for i in range(3)], "options": {"genre": "fantasy"}}
+    body = {"materials": [big(i) for i in range(3)], "options": {}}
     raw = json.dumps(body, ensure_ascii=False).encode()
     assert 150_000 < len(raw) < PLAN_CAMPAIGN_BODY_BYTES
     app, *_ = build_app(monkeypatch, creative_handler({}))
@@ -402,7 +402,7 @@ def test_other_unusable_planning_input_is_422(
     monkeypatch: pytest.MonkeyPatch, materials: list[dict[str, Any]], code: str, fragment: str
 ) -> None:
     app, gemini, limiter, _ = build_app(monkeypatch, creative_handler())
-    response = call(app, {"materials": materials, "options": {"genre": "fantasy"}})
+    response = call(app, {"materials": materials, "options": {}})
     assert response.status_code == 422
     error = error_of(response)
     assert error["code"] == code
@@ -414,7 +414,7 @@ def test_other_unusable_planning_input_is_422(
 def test_cycle_error_carries_the_edges_as_detail(monkeypatch: pytest.MonkeyPatch) -> None:
     app, *_ = build_app(monkeypatch, creative_handler())
     materials = [concept_of("m1", "a", ["b"]), concept_of("m2", "b", ["a"])]
-    error = error_of(call(app, {"materials": materials, "options": {"genre": "fantasy"}}))
+    error = error_of(call(app, {"materials": materials, "options": {}}))
     assert error["detail"] == {"edges": "m1: [m2]; m2: [m1]"}
 
 
