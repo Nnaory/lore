@@ -28,16 +28,29 @@ from app.ai.runtime import AiContext
 from app.ai.zod_compat import zod_flatten
 
 PROVIDER_ID = "google"
-# Concepts per story length: one concept per chapter.
+# Concepts per story length: one concept per chapter. Legacy mapping, used when the client does
+# not send a valid `context.chapters`.
 _CONCEPT_LIMIT = {"short": 3, "medium": 5}
 _DEFAULT_CONCEPT_LIMIT = 4
+_MIN_CHAPTERS = 1
+_MAX_CHAPTERS = 5
 _MAX_OUTPUT_TOKENS = 6_000
 _TEMPERATURE = 0.2
 
 
 def concept_limit_for(context: dict[str, Any] | None) -> int:
-    """How many concepts to extract for the requested story length."""
-    length = (context or {}).get("story_length")
+    """How many concepts (one per chapter) to extract for the requested story size.
+
+    `context["chapters"]` wins when it is a plain int in 1..5 (bool, float, string and
+    out-of-range values are ignored). Otherwise the legacy `story_length` mapping applies
+    ("short" = 3, "medium" = 5, anything else or missing = 4), which keeps older clients working
+    during a staged deploy.
+    """
+    ctx = context or {}
+    chapters = ctx.get("chapters")
+    if type(chapters) is int and _MIN_CHAPTERS <= chapters <= _MAX_CHAPTERS:
+        return chapters
+    length = ctx.get("story_length")
     return _CONCEPT_LIMIT.get(length, _DEFAULT_CONCEPT_LIMIT) if isinstance(length, str) else 4
 
 
@@ -101,7 +114,7 @@ async def analyze_material(request: AnalyzeMaterialRequest, ctx: AiContext) -> A
     result = await ctx.generate_json(
         GeminiRequest(
             system=system,
-            prompt=build_material_analysis_prompt(request.material, request.context, request.genre),
+            prompt=build_material_analysis_prompt(request.material, request.context),
             max_output_tokens=_MAX_OUTPUT_TOKENS,
             temperature=_TEMPERATURE,
         )

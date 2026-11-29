@@ -351,7 +351,7 @@ def upsert_project(conn: Connection, body: ProjectCreate, owner_id: uuid.UUID) -
             "campaign": _dump(body.campaign),
             "materials": _dump(body.materials),
             "title": body.campaign["title"],
-            "genre": body.campaign["genre"],
+            "genre": body.campaign.get("genre") or "halloween",
             "source_name": body.source.file_name,
         },
     ).first()

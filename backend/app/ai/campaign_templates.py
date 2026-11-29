@@ -1,17 +1,31 @@
 # ruff: noqa: E501
-"""Deterministic genre templates and kaomoji expressions for the Campaign Planner.
+"""The Halloween world template and kaomoji expressions for the Campaign Planner.
 
-Why: the planner keeps the campaign structure (IDs, order, outcomes) in the app and uses these
-templates as the base text. Gemini only rewrites the creative fields on top; when it fails the
-template text is kept, so planning never fails because of the creative step. The strings were
-generated from the constants in `frontend/src/lib/ai/campaign-planner-engine.ts` (and
-`GENRE_LABEL` from `providers/gemini-campaign-planner-provider.ts`), not retyped, so both sides
-produce the same campaign text. Long lines are expected here.
+Why: every LORE world is Halloween-themed now (players no longer pick a genre), so the planner
+has ONE deterministic template. The planner keeps the campaign structure (IDs, order, outcomes)
+in the app and uses this template as the base text. Gemini only rewrites the creative fields on
+top; when it fails the template text is kept, so planning never fails because of the creative
+step. `THEME_BRIEF` is the shared Halloween direction that the planner and story prompts quote.
+The theme only frames the lesson: it never changes academic content. Long lines are expected.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+# The genre value written into every new campaign. Older saved projects carry other values
+# (see `Genre` in contracts/campaign.py); those still validate but are never produced again.
+THEME_ID = "halloween"
+
+# Shared direction for the AI prompts. Plain English, one place, so planner and story agree.
+THEME_BRIEF = (
+    "Every world is Halloween-themed: pumpkins and jack-o'-lanterns, autumn nights, candlelight, "
+    "mist, friendly ghosts, witches, bats, haunted houses, costumes and trick-or-treat. "
+    "The setting itself may be fantasy or an ordinary place (a town, a school, a library, a house), "
+    "but the mood, imagery and story are always Halloween. Keep it spooky-yet-friendly: no gore, "
+    "no real-world horror, safe for students. The theme only frames the lesson and never changes "
+    "or hides the academic content."
+)
 
 
 @dataclass(frozen=True)
@@ -22,8 +36,8 @@ class TemplateCharacter:
     description: str
 
 
-# Kit cast (docs/DESIGN-SYSTEM.md section 6). The first two are genre-flavoured in each template
-# below; the other three are the same in every genre. Order is fixed: eldric, mira, hazel, varr, nyx.
+# Kit cast (docs/DESIGN-SYSTEM.md section 6). Order is fixed: eldric, mira, hazel, varr, nyx.
+# Names and roles are what the frontend cast mapping relies on, so they must not change.
 # Layer 3 (the story engine) only uses characters[0] (guide) and characters[1] (companion).
 CAST_IDS: tuple[str, ...] = ("eldric", "mira", "hazel", "varr", "nyx")
 
@@ -50,7 +64,7 @@ EXTRA_CAST: tuple[TemplateCharacter, ...] = (
 
 
 @dataclass(frozen=True)
-class GenreTemplate:
+class WorldTemplate:
     tone: str
     setting: str
     premise: str
@@ -68,216 +82,28 @@ BASE_EXPRESSIONS: dict[str, str] = {
     "stern": "(ಠ_ಠ)",
 }
 
-GENRE_LABEL: dict[str, str] = {
-    "fantasy": "fantasy (ancient realms, fading magic)",
-    "modern": "non-fiction / modern day (the real world, today)",
-    "science_fiction": "science fiction (research stations, future technology)",
-    "mystery": "mystery",
-    "historical": "historical",
-    "survival": "survival",
-    "horror": "atmospheric horror (no gore)",
-    "custom": "a genre chosen by the player",
-}
-
-GENRE_TEMPLATES: dict[str, GenreTemplate] = {
-    "fantasy": GenreTemplate(
-        tone="mysterious",
-        setting="an ancient realm held together by fading wards",
-        premise="A world whose old safeguards are failing, where only those who truly understand the underlying principles can restore them.",
-        main_conflict_template="The central ward is failing, and only knowledge of {topic} can restore it.",
-        world_rules=(
-            "The world follows consistent, learnable principles; understanding them is the only reliable path forward.",
-            "Academic accuracy is never sacrificed for narrative flair.",
-        ),
-        characters=(
-            TemplateCharacter(
-                character_id="eldric",
-                name="Eldric",
-                role="Keeper of the Beacon",
-                description="A patient guardian of the old knowledge who tests understanding rather than obedience.",
-            ),
-            TemplateCharacter(
-                character_id="mira",
-                name="Mira",
-                role="Apprentice Cartographer",
-                description="A curious learner who voices the questions the player should be asking.",
-            ),
-            *EXTRA_CAST,
-        ),
+HALLOWEEN_TEMPLATE = WorldTemplate(
+    tone="spooky-playful",
+    setting="a town on Halloween night where the veil between worlds grows thin",
+    premise="On Halloween night the lanterns are flickering and the old wards are slipping, and only those who truly understand the underlying principles can keep the town's candles lit.",
+    main_conflict_template="The jack-o'-lanterns are going dark, and only knowledge of {topic} can relight them.",
+    world_rules=(
+        "The world follows consistent, learnable principles; understanding them is the only reliable path forward.",
+        "Academic accuracy is never sacrificed for narrative flair.",
     ),
-    "modern": GenreTemplate(
-        tone="grounded",
-        setting="a contemporary city facing a quiet crisis of failing systems",
-        premise="Ordinary systems are breaking down, and practical understanding of the material is the only tool available.",
-        main_conflict_template="A critical system is failing, and resolving it requires applying {topic}.",
-        world_rules=(
-            "The world behaves like reality; every problem has a principled solution.",
-            "Academic accuracy is never sacrificed for narrative flair.",
+    characters=(
+        TemplateCharacter(
+            character_id="eldric",
+            name="Eldric",
+            role="Keeper of the Beacon",
+            description="A patient lantern-keeper of the old knowledge who tests understanding rather than obedience.",
         ),
-        characters=(
-            TemplateCharacter(
-                character_id="eldric",
-                name="Eldric",
-                role="Keeper of the Beacon",
-                description="An experienced professional who frames problems in practical terms.",
-            ),
-            TemplateCharacter(
-                character_id="mira",
-                name="Mira",
-                role="Apprentice Cartographer",
-                description="A sharp colleague who works through ideas out loud.",
-            ),
-            *EXTRA_CAST,
+        TemplateCharacter(
+            character_id="mira",
+            name="Mira",
+            role="Apprentice Cartographer",
+            description="A curious young trick-or-treater with a hand-drawn map who voices the questions the player should be asking.",
         ),
+        *EXTRA_CAST,
     ),
-    "science_fiction": GenreTemplate(
-        tone="wondrous",
-        setting="a research frontier where theory decides survival",
-        premise="At the edge of known space, only rigorous understanding of the material keeps fragile systems alive.",
-        main_conflict_template="The station's core process is failing; only {topic} can stabilize it.",
-        world_rules=(
-            "Technology follows the material's principles exactly; sloppy thinking has visible consequences.",
-            "Academic accuracy is never sacrificed for narrative flair.",
-        ),
-        characters=(
-            TemplateCharacter(
-                character_id="eldric",
-                name="Eldric",
-                role="Keeper of the Beacon",
-                description="A rigorous researcher who values correct reasoning over instinct.",
-            ),
-            TemplateCharacter(
-                character_id="mira",
-                name="Mira",
-                role="Apprentice Cartographer",
-                description="A hands-on engineer who turns theory into working solutions.",
-            ),
-            *EXTRA_CAST,
-        ),
-    ),
-    "mystery": GenreTemplate(
-        tone="suspenseful",
-        setting="a place where the truth is hidden behind layered clues",
-        premise="Something is wrong, and the only way to the truth is mastering the material's underlying logic.",
-        main_conflict_template="The case cannot be closed without a firm grasp of {topic}.",
-        world_rules=(
-            "Every clue follows the material's logic; conclusions must be earned.",
-            "Academic accuracy is never sacrificed for narrative flair.",
-        ),
-        characters=(
-            TemplateCharacter(
-                character_id="eldric",
-                name="Eldric",
-                role="Keeper of the Beacon",
-                description="A methodical investigator who models careful reasoning.",
-            ),
-            TemplateCharacter(
-                character_id="mira",
-                name="Mira",
-                role="Apprentice Cartographer",
-                description="An observant witness who notices what others miss.",
-            ),
-            *EXTRA_CAST,
-        ),
-    ),
-    "historical": GenreTemplate(
-        tone="reflective",
-        setting="a pivotal moment in history where knowledge changes fate",
-        premise="In an era of change, understanding the material determines which future arrives.",
-        main_conflict_template="The moment turns on whether anyone can apply {topic} correctly.",
-        world_rules=(
-            "The era behaves according to its own constraints; the material's principles still hold.",
-            "Academic accuracy is never sacrificed for narrative flair.",
-        ),
-        characters=(
-            TemplateCharacter(
-                character_id="eldric",
-                name="Eldric",
-                role="Keeper of the Beacon",
-                description="A keeper of records who connects ideas across time.",
-            ),
-            TemplateCharacter(
-                character_id="mira",
-                name="Mira",
-                role="Apprentice Cartographer",
-                description="A curious newcomer who asks the questions history forgot.",
-            ),
-            *EXTRA_CAST,
-        ),
-    ),
-    "survival": GenreTemplate(
-        tone="tense",
-        setting="a harsh environment where every resource matters",
-        premise="Survival depends on applying the material correctly under pressure, with no room for guesswork.",
-        main_conflict_template="Supplies are running out; only correct use of {topic} buys more time.",
-        world_rules=(
-            "Resources are finite and mistakes cost something real.",
-            "Academic accuracy is never sacrificed for narrative flair.",
-        ),
-        characters=(
-            TemplateCharacter(
-                character_id="eldric",
-                name="Eldric",
-                role="Keeper of the Beacon",
-                description="A pragmatic survivor who plans before acting.",
-            ),
-            TemplateCharacter(
-                character_id="mira",
-                name="Mira",
-                role="Apprentice Cartographer",
-                description="A careful caretaker who values precision under pressure.",
-            ),
-            *EXTRA_CAST,
-        ),
-    ),
-    "horror": GenreTemplate(
-        tone="eerie",
-        setting="a place where misunderstanding has a price",
-        premise="Something watches, and safety belongs only to those who understand the material's rules.",
-        main_conflict_template="The threat recedes only when {topic} is applied correctly.",
-        world_rules=(
-            "The threat is bound by consistent rules; knowing them is protection.",
-            "Academic accuracy is never sacrificed for narrative flair.",
-        ),
-        characters=(
-            TemplateCharacter(
-                character_id="eldric",
-                name="Eldric",
-                role="Keeper of the Beacon",
-                description="A wary figure who knows the rules and enforces them quietly.",
-            ),
-            TemplateCharacter(
-                character_id="mira",
-                name="Mira",
-                role="Apprentice Cartographer",
-                description="A perceptive companion who senses what the rules imply.",
-            ),
-            *EXTRA_CAST,
-        ),
-    ),
-    "custom": GenreTemplate(
-        tone="unspecified",
-        setting="a world shaped by the player's chosen genre",
-        premise="A custom-built world where the material's principles drive every challenge.",
-        main_conflict_template="The campaign conflict can only be resolved by applying {topic}.",
-        world_rules=(
-            "The world's custom rules must stay consistent with the material's principles.",
-            "Academic accuracy is never sacrificed for narrative flair.",
-        ),
-        characters=(
-            TemplateCharacter(
-                character_id="eldric",
-                name="Eldric",
-                role="Keeper of the Beacon",
-                description="A steady presence who frames each challenge.",
-            ),
-            TemplateCharacter(
-                character_id="mira",
-                name="Mira",
-                role="Apprentice Cartographer",
-                description="A loyal companion who helps the player reason through problems.",
-            ),
-            *EXTRA_CAST,
-        ),
-    ),
-}
+)

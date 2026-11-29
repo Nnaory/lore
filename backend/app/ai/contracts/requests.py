@@ -17,7 +17,6 @@ from pydantic_core import PydanticCustomError
 
 from app.ai.contracts.campaign import (
     CampaignBlueprint,
-    Genre,
     NonEmptyText,
     Number,
     StorySummaryEntry,
@@ -38,6 +37,7 @@ def utf16_length(text: str) -> int:
 class AnalyzeMaterialRequest(ZodModel):
     material: Annotated[str, Strict()]
     context: dict[str, Any] | None = None
+    # Legacy hint from older clients: accepted and ignored (analysis needs no theme).
     genre: Annotated[str, Strict()] | None = None
 
     @field_validator("material")
@@ -57,7 +57,9 @@ OptionalText = Annotated[str, Strict()] | None
 class CampaignPlannerOptions(ZodModel):
     """Campaign-level creative options. Wire names are camelCase, like the Zod schema."""
 
-    genre: Genre
+    # Legacy: clients from before the Halloween-only change still send a genre. It is accepted
+    # (so a rolling deploy never rejects them) and ignored; new clients omit it.
+    genre: OptionalText = None
     tone: OptionalText = None
     setting: OptionalText = None
     custom_instructions: OptionalText = Field(default=None, alias="customInstructions")

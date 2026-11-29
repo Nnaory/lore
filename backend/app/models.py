@@ -3,7 +3,8 @@
 Why: the server validates only the envelope and the fields that feed NOT NULL columns
 (title, genre, story_sequence, completed_stories). Campaign, stories, state and materials stay
 opaque dicts; full validation remains on the client with Zod, so a second schema cannot drift
-and reject data the client accepts.
+and reject data the client accepts. `genre` is optional on input (the column stays NOT NULL and
+`projects.py` fills "halloween"), because players no longer choose a genre.
 """
 
 from __future__ import annotations
@@ -49,10 +50,13 @@ class ProjectCreate(BaseModel):
     @classmethod
     def validate_denormalized_fields(cls, campaign: dict[str, Any]) -> dict[str, Any]:
         errors: list[str] = []
-        for key in ("title", "genre"):
-            value = campaign.get(key)
-            if not isinstance(value, str) or not value:
-                errors.append(f"campaign.{key} is required and must be a non-empty string")
+        # `genre` is optional now (players no longer choose one); old projects still carry it.
+        value = campaign.get("title")
+        if not isinstance(value, str) or not value:
+            errors.append("campaign.title is required and must be a non-empty string")
+        genre = campaign.get("genre")
+        if genre is not None and (not isinstance(genre, str) or not genre):
+            errors.append("campaign.genre must be a non-empty string when provided")
         if not isinstance(campaign.get("story_sequence"), list):
             errors.append("campaign.story_sequence is required and must be an array")
         if errors:
