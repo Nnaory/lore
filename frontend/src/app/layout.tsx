@@ -4,6 +4,7 @@
  * pumpkin backdrop (`PumpkinBackdrop`) once across all routes.
  */
 import type { Metadata } from "next";
+import { AudioProvider } from "@/components/audio/AudioProvider";
 import { PumpkinBackdrop } from "@/components/backdrop/PumpkinBackdrop";
 import { jetbrainsMono, spaceGrotesk } from "./fonts";
 import "./globals.css";
@@ -20,8 +21,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${spaceGrotesk.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <PumpkinBackdrop />
-        {children}
+        <AudioProvider>
+          <PumpkinBackdrop />
+          {children}
+        </AudioProvider>
       </body>
     </html>
   );

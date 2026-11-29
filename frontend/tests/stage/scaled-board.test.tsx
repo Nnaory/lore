@@ -97,12 +97,12 @@ describe("Stage background", () => {
   it("gives the HUD solid bg-ink backing without transparent inline override on desktop and phone", () => {
     const { unmount } = render(<StoryViewer story={linearStory} characters={characters} />);
     expect(screen.getByTestId("stage-hud").className).toContain("bg-ink");
-    expect(screen.getByTestId("sidebar-exit-button").style.background).not.toBe("transparent");
+    expect(screen.getByTestId("settings-open").style.background).not.toBe("transparent");
     unmount();
     stubViewport({ width: 390, height: 844 });
     render(<StoryViewer story={linearStory} characters={characters} />);
     expect(screen.getByTestId("stage-hud").className).toContain("bg-ink");
-    expect(screen.getByTestId("sidebar-exit-button").style.background).not.toBe("transparent");
+    expect(screen.getByTestId("settings-open").style.background).not.toBe("transparent");
   });
 });
 

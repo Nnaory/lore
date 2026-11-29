@@ -146,6 +146,7 @@ describe("StoryViewer — exit mid-story", () => {
     const view = render(
       <StoryViewer story={linearStory} characters={characters} onExit={vi.fn()} />
     );
+    fireEvent.click(view.getByTestId("settings-open"));
     expect(view.queryByTestId("sidebar-exit-button")).toBeTruthy();
   });
 
@@ -154,6 +155,7 @@ describe("StoryViewer — exit mid-story", () => {
     const view = render(
       <StoryViewer story={linearStory} characters={characters} onExit={onExit} />
     );
+    fireEvent.click(view.getByTestId("settings-open"));
     fireEvent.click(view.getByTestId("sidebar-exit-button"));
     const dialog = view.getByTestId("exit-confirm-dialog");
     fireEvent.click(dialog.querySelector("button:last-of-type")!); // Exit Anyway
@@ -171,6 +173,7 @@ describe("StoryViewer — exit mid-story", () => {
         onExit={onExit}
       />
     );
+    fireEvent.click(view.getByTestId("settings-open"));
     fireEvent.click(view.getByTestId("sidebar-exit-button"));
     const dialog = view.getByTestId("exit-confirm-dialog");
     fireEvent.click(dialog.querySelector("button:last-of-type")!); // Exit Anyway

@@ -105,10 +105,14 @@ describe("StoryViewer — basic render", () => {
     expect(screen.getByTestId("pacing-toggle")).toBeTruthy();
   });
 
-  it("should render an icon exit button in the navbar", () => {
-    render(<StoryViewer story={linearStory} characters={characters} />);
-    const exitBtn = screen.getByTestId("sidebar-exit-button");
-    expect(exitBtn).toHaveAttribute("aria-label", "Exit story");
+  it("should render a settings gear button in the HUD, with the exit inside the dialog", () => {
+    const onExit = vi.fn();
+    render(<StoryViewer story={linearStory} characters={characters} onExit={onExit} />);
+    const gear = screen.getByTestId("settings-open");
+    expect(gear).toHaveAttribute("aria-label", "Settings");
+    expect(screen.queryByTestId("sidebar-exit-button")).toBeNull();
+    fireEvent.click(gear);
+    expect(screen.getByTestId("sidebar-exit-button")).toHaveTextContent("Exit story");
   });
 });
 
@@ -326,6 +330,8 @@ describe("StoryViewer — exit functionality", () => {
       <StoryViewer story={linearStory} characters={characters} onExit={onExit} />
     );
 
+    fireEvent.click(view.getByTestId("settings-open"));
+
     fireEvent.click(view.getByTestId("sidebar-exit-button"));
     expect(view.getByText("Exit Story?")).toBeTruthy();
   });
@@ -335,6 +341,8 @@ describe("StoryViewer — exit functionality", () => {
     const view = render(
       <StoryViewer story={linearStory} characters={characters} onExit={onExit} />
     );
+
+    fireEvent.click(view.getByTestId("settings-open"));
 
     fireEvent.click(view.getByTestId("sidebar-exit-button"));
     const dialog = view.getByTestId("exit-confirm-dialog");
@@ -348,6 +356,8 @@ describe("StoryViewer — exit functionality", () => {
       <StoryViewer story={linearStory} characters={characters} onExit={onExit} />
     );
 
+    fireEvent.click(view.getByTestId("settings-open"));
+
     fireEvent.click(view.getByTestId("sidebar-exit-button"));
     const dialog = view.getByTestId("exit-confirm-dialog");
     fireEvent.click(dialog.querySelector("button:first-of-type")!); // Cancel
@@ -359,6 +369,8 @@ describe("StoryViewer — exit functionality", () => {
     const view = render(
       <StoryViewer story={linearStory} characters={characters} onExit={onExit} />
     );
+
+    fireEvent.click(view.getByTestId("settings-open"));
 
     fireEvent.click(view.getByTestId("sidebar-exit-button"));
     const dialog = view.getByTestId("exit-confirm-dialog");

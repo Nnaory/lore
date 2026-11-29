@@ -13,12 +13,13 @@
  * adding a file turns Hazel surprised and changes her line, and removing it
  * restores both. A file is required: her lines and the formats row say so.
  * The animated pumpkins behind come from the root layout's backdrop; only
- * the grid lines are drawn here.
+ * the grid lines are drawn here. One gear icon in the top right opens the settings dialog.
  */
 
 import Link from "next/link";
 import { useMemo, useRef } from "react";
 import { AsciiArt } from "@/components/ascii/AsciiArt";
+import { SettingsLauncher } from "@/components/audio/SettingsGear";
 import { DialogueBox } from "@/components/story/DialogueBox";
 import { ScaledBoard, useBoardPixelRatio } from "@/components/stage/ScaledBoard";
 import { ErrorLine } from "@/components/ui/ErrorLine";
@@ -210,6 +211,9 @@ function HeroBoard({ layout }: { layout: StageLayout }) {
 
   return (
     <>
+      <div className="absolute" style={phone ? { right: 8, top: 6, zIndex: 30 } : { right: 24, top: 12, zIndex: 30 }}>
+        <SettingsLauncher />
+      </div>
       <div
         className="absolute inset-x-0 flex flex-col items-center"
         style={{ top: phone ? 56 : 64, gap: phone ? 6 : 10 }}

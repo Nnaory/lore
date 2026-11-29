@@ -17,6 +17,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { useSfx } from "@/components/audio/AudioProvider";
 import { createProject } from "@/lib/state/project-store";
 import { extractDocument, type ExtractResult } from "@/lib/ingest";
 import {
@@ -63,6 +64,7 @@ function chapterCountLabel(n: number): string {
 
 export default function CreatePage() {
   const router = useRouter();
+  const { play } = useSfx();
   const [state, dispatch] = useReducer(createFormReducer, initialCreateFormState);
   /** Only set when the campaign could not be saved and is played in memory. */
   const [built, setBuilt] = useState<BuiltCampaign | null>(null);
@@ -142,6 +144,7 @@ export default function CreatePage() {
   function handleSubmit() {
     const body = buildWorkflowRequest(state);
     if (!body) return;
+    play("confirm");
     setGenerating(true);
     generation.start(body);
   }

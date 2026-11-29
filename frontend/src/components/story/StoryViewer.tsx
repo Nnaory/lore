@@ -59,6 +59,8 @@ import {
   getConceptIdsFromScene,
 } from "@/lib/game/knowledge-manager";
 import { MAX_HP } from "@/lib/game/hp-manager";
+import { useSfx } from "@/components/audio/AudioProvider";
+import { SettingsDialog } from "@/components/audio/SettingsDialog";
 import { StoryFailure } from "./StoryFailure";
 import { StoryComplete } from "./StoryComplete";
 import { EndingDisplay } from "./EndingDisplay";
@@ -99,7 +101,7 @@ type StoryViewerProps = {
     relationshipChanges?: Record<string, number>;
     outcomeDescription?: string;
   }) => void;
-  /** Called when the player exits the story (navbar or completion screen). */
+  /** Called when the player exits the story (settings dialog or completion screen). */
   onExit?: () => void;
   /** True when this was the last story — alters the completion screen. */
   isCampaignComplete?: boolean;
@@ -345,6 +347,16 @@ export function StoryViewer({
   // ── UI state ───────────────────────────────────────────────────────────────
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [showLog, setShowLog] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const { play } = useSfx();
+  function openLog() {
+    play("logOpen");
+    setShowLog(true);
+  }
+  function closeLog() {
+    play("logClose");
+    setShowLog(false);
+  }
   // Starts "fast" so the server render and first client render show the full line (no
   // hydration mismatch); the saved choice, or "animate" unless reduced motion, is applied after.
   const [pacing, setPacing] = useState<Pacing>("fast");
@@ -354,6 +366,7 @@ export function StoryViewer({
     setPacing(initialTextMode(loadStoredPacing(), !motionAllowed()));
   }, []);
   function changePacing(next: Pacing) {
+    if (next !== pacing) play("toggle");
     setPacing(next);
     savePacing(next);
   }
@@ -492,6 +505,10 @@ export function StoryViewer({
 
   const atGoodEnding =
     !navigationError && !isFailed && isComplete && Boolean(ending) && !playerState.returnToPuzzleSceneId;
+  // The completion report appearing is the "story finished" moment: one sound per arrival.
+  useEffect(() => {
+    if (atGoodEnding) play("complete");
+  }, [atGoodEnding, play]);
   const completionReport = useMemo(() => buildCompletionReport(story, answers), [story, answers]);
   const completionCast = useMemo(() => {
     const inStory = characters.filter((c) => story.character_ids.includes(c.character_id));
@@ -616,7 +633,7 @@ export function StoryViewer({
     return null;
   }
 
-  const modalOpen = showLog || showExitConfirm;
+  const modalOpen = showLog || showExitConfirm || showSettings;
   const puzzleScopeKey = puzzle && !isFailed && !navigationError ? `puzzle:${puzzle.puzzle_id}` : "none";
   const puzzleCallbacks = {
     onIncorrect: onPuzzleIncorrect,
@@ -648,7 +665,7 @@ export function StoryViewer({
                 location={currentScene?.location}
                 hp={hp}
                 failed={isFailed}
-                onExit={onExit ? () => setShowExitConfirm(true) : undefined}
+                onOpenSettings={() => setShowSettings(true)}
               />
             </div>
           </>
@@ -743,7 +760,7 @@ export function StoryViewer({
                       onModeChange={changePacing}
                       canAdvance={displayCanAdvance}
                       onAdvance={displayOnAdvance}
-                      onOpenLog={() => setShowLog(true)}
+                      onOpenLog={openLog}
                       speakerRole={speaker.character?.role}
                       askName={speaker.character?.name}
                       onAsk={(question) => {
@@ -825,7 +842,7 @@ export function StoryViewer({
                         isCampaignComplete={isCampaignComplete}
                         onViewResults={onViewResults}
                         onReplay={onReplay}
-                        onOpenLog={() => setShowLog(true)}
+                        onOpenLog={openLog}
                         endingSlot={<EndingDisplay ending={ending} />}
                       />
                     </div>
@@ -837,7 +854,26 @@ export function StoryViewer({
         )}
       </ScaledBoard>
 
-      {showLog && <ChatLog entries={log} onClose={() => setShowLog(false)} />}
+      {showLog && <ChatLog entries={log} onClose={closeLog} />}
+
+      {showSettings && (
+        <SettingsDialog
+          onClose={() => setShowSettings(false)}
+          exit={
+            onExit
+              ? {
+                  label: "Exit story",
+                  testId: "sidebar-exit-button",
+                  // Same path as the old back arrow: ask for confirmation, then call onExit.
+                  onExit: () => {
+                    setShowSettings(false);
+                    setShowExitConfirm(true);
+                  },
+                }
+              : undefined
+          }
+        />
+      )}
 
       {showExitConfirm && (
         <Modal

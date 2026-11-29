@@ -30,7 +30,7 @@
  * Voice council: when the caller passes `voices` (who "says" each answer, see
  * `lib/story/voice-council.ts`), a puzzle on desktop draws its answers as `VoiceCouncil` inside the
  * frame. With no picture the council fills the frame; with a picture (`kind: "puzzle"`) the picture
- * keeps the left 400 px and the voices sit beside it on the right, one row each from top to bottom.
+ * keeps the left 540 px of a wider 880x440 frame and the voices sit beside it on the right, one row each from top to bottom.
  * A puzzle with an AI animation keeps the animation and the answer buttons name their speakers.
  * Selecting a voice is selecting an answer.
  *
@@ -85,6 +85,9 @@ const SIZE = {
   desktop: "h-[414px] w-[736px]",
   phone: "h-[246px] w-[366px]",
 } as const;
+
+/** A puzzle with a picture: a wider and taller frame (stage x 400..1280, bottom at y 454) so the picture is readable. */
+const SPLIT_SIZE = "h-[440px] w-[880px]";
 
 const MAX_CHOICES = 4;
 const LETTERS = ["A", "B", "C", "D"] as const;
@@ -146,11 +149,17 @@ export function CanvasPane({
       : sceneKeyframes(barScene.kind);
 
   return (
-    <div className={showControls ? "flex w-[736px] flex-col items-center gap-2.5" : undefined}>
+    <div
+      className={
+        showControls
+          ? `flex flex-col items-center gap-2.5 ${split ? "-ml-[72px] w-[880px]" : "w-[736px]"}`
+          : undefined
+      }
+    >
       <CanvasFrame
         label={named.ok ? named.label : "scene"}
         status={status}
-        className={`${SIZE[layout]} shrink-0 overflow-hidden ${className ?? ""}`}
+        className={`${split ? SPLIT_SIZE : SIZE[layout]} shrink-0 overflow-hidden ${className ?? ""}`}
         footerless={council !== null}
         footer={<PlayerBar progress={playback.progress} keyframes={keyframes} time={playback.time} onPlay={onPlay} />}
       >
@@ -166,7 +175,7 @@ export function CanvasPane({
         ) : (
           <div className="absolute inset-0 flex min-h-0 flex-row">
             <div
-              className={`min-h-0 min-w-0 px-1 py-1 ${split ? "flex w-[400px] shrink-0 items-center" : "flex-1"}`}
+              className={`min-h-0 min-w-0 px-1 py-1 ${split ? "flex w-[540px] shrink-0 items-center" : "flex-1"}`}
               style={{ containerType: "size" }}
             >
               <StageCanvas

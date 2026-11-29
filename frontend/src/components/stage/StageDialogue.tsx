@@ -17,6 +17,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useSfx } from "@/components/audio/AudioProvider";
 import { DialogueBox } from "@/components/story/DialogueBox";
 import { NARRATION_TAG } from "@/lib/cast/cast-mapping";
 import { DIALOGUE_CAPACITY, paginateText } from "@/lib/dialogue/pagination";
@@ -111,6 +112,7 @@ export function StageDialogue({
   const lastPage = pageIndex >= pages.length - 1;
   const pageText = pages[pageIndex] ?? text;
 
+  const { play } = useSfx();
   const { visible, done, skip } = useTypewriter(pageText, mode);
   const typing = !done;
 
@@ -124,10 +126,14 @@ export function StageDialogue({
       return;
     }
     if (!lastPage) {
+      play("advance");
       setPageState({ key: pageKey, index: pageIndex + 1 });
       return;
     }
-    if (canAdvance) onAdvance();
+    if (canAdvance) {
+      play("advance");
+      onAdvance();
+    }
   }
 
   useStageShortcuts(
