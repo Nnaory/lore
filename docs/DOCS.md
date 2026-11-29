@@ -25,7 +25,7 @@ Pengguna tidak sekadar membaca rangkuman materi atau mengerjakan kuis pilihan ga
 ## 1.2. Non-Negotiable Pedagogical Rules (Dipertahankan dari Visi Awal)
 - **Story-Driven Learning:** Pembelajaran adalah bagian dari konflik dunia cerita, bukan tempelan di luar cerita.
 - **Learning Before Testing:** Setiap konsep wajib diperkenalkan dan divisualisasikan sebelum diuji dalam tantangan/puzzle.
-- **Academic Accuracy:** Kreativitas cerita dan genre tidak boleh mengubah kebenaran rumus, definisi, atau prinsip akademik.
+- **Academic Accuracy:** Kreativitas cerita dan tema Halloween tidak boleh mengubah kebenaran rumus, definisi, atau prinsip akademik.
 - **Retry & Learn with Consequences:** Setiap chapter/cerita memiliki **5 HP**. Jawaban atau tindakan yang salah mengurangi 1 HP, memicu reaksi visual/naratif serta penjelasan akademik, dan mengizinkan pemain mencoba kembali.
 - **Evidence-Based Mastery (`demonstrated` vs `developing`):** Status pemahaman konsep (`not_introduced` $\rightarrow$ `introduced` $\rightarrow$ `developing` $\rightarrow$ `demonstrated`) dicatat berdasarkan bukti percobaan nyata lintas sesi *retry*.
 - **Deterministic Game Rules:** AI menghasilkan konten dan skema animasi, tetapi evaluasi kebenaran puzzle, pengurangan HP, dan status kelulusan chapter dieksekusi secara deterministik oleh *game engine*.

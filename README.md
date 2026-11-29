@@ -10,7 +10,7 @@ LORE is not a conventional quiz app with a story wrapper. Players step into a na
 
 ## Product Vision & Core Flow
 
-1. **Prompt & Configure (`learn something?`)** — Users enter what they want to learn (topic prompt or uploaded material) and configure their preferred number of chapters and genre/atmosphere.
+1. **Prompt & Configure (`learn something?`)** — Users enter what they want to learn (topic prompt or uploaded material) and configure their preferred number of chapters. Every world is Halloween-themed (a fantasy realm or an ordinary place, always with a Halloween mood), so there is no genre to pick.
 2. **AI Scope Grilling (Human-in-the-Loop)** — If the topic scope is too broad for the requested chapter count, the AI interviews ("grills") the user to narrow down the exact sub-topics and learning focus before generation begins.
 3. **Credit Estimation & Simulation** — Before running heavy generation, LORE calculates and simulates the credit cost based on chapter count, interactive canvas complexity, and material depth.
 4. **NotebookLM-Style Background Synthesis** — A stateful **LangGraph** background pipeline synthesizes the curriculum, branching narrative scripts, character emotion beats, and parametric Remotion animation blueprints in parallel.

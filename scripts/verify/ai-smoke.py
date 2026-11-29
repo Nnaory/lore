@@ -63,14 +63,14 @@ def post(client: httpx2.Client, step: str, body: dict[str, Any]) -> dict[str, An
 def main() -> int:
     base = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000"
     with httpx2.Client(base_url=base, timeout=330.0) as client:
-        material_env = post(client, "analyze-material", {"material": TEXT, "genre": "fantasy"})
+        material_env = post(client, "analyze-material", {"material": TEXT})
         if material_env is None:
             return fail("analyze-material")
         material = material_env["data"]["blueprint"]
         print(f"  concepts: {len(material['concepts'])}")
 
         campaign_env = post(
-            client, "plan-campaign", {"materials": [material], "options": {"genre": "fantasy"}}
+            client, "plan-campaign", {"materials": [material], "options": {}}
         )
         if campaign_env is None:
             return fail("plan-campaign")

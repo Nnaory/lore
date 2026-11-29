@@ -36,7 +36,7 @@ Saat pertama kali dibuka, halaman menampilkan fokus tunggal yang bersih:
 - **Prompt Input Utama (`learn something?`):** Pengguna mengetik topik apa pun yang ingin dipelajari, menempelkan catatan, atau melampirkan dokumen referensi.
 - **Konfigurasi Eksplorasi (Collapsible / Pill Bar di bawah input):**
   - **Target Chapter Count:** Pilihan jumlah chapter (misal: `1–2 Chapter (Quick)`, `3–5 Chapter (Standard)`, atau angka kustom).
-  - **Genre / World Tone:** `Fantasy`, `Sci-Fi`, `Mystery`, atau `Modern/Realistic`.
+  - **World Tone:** tidak dipilih pemain. Semua dunia bertema Halloween (dunia fantasi atau dunia biasa, suasana tetap Halloween); AI memilih latar sesuai materi.
   - **Simulated Credit Balance:** Menampilkan sisa *credit* pengguna di pojok kanan atas.
 
 ### 3.2. State 2: AI Scope Grilling (Jika Konteks Terlalu Luas)
