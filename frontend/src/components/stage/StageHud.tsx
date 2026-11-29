@@ -1,7 +1,7 @@
-/**
+﻿/**
  * StageHud — top bar of the Stage (replaces StageNavbar), DESIGN-SYSTEM §4.1/4.2.
  *
- * Why: shows exit button, LORE mark, story title, chapter progress and HP.
+ * Why: shows the settings gear (the exit lives inside the settings dialog), LORE mark, story title, chapter progress and HP.
  * Desktop box 1440x64 (padding 0 24), phone 390x56. The HP squares and `n/5`
  * label come from `hpSquares` (lib/stage/hud); this component decides nothing
  * about HP. Positioned absolutely in design px, z-index 50, Kit tokens only.
@@ -9,7 +9,7 @@
 
 "use client";
 
-import { Icon } from "@/components/ui/Icon";
+import { SettingsGear } from "@/components/audio/SettingsGear";
 import { useBoardScale } from "@/components/stage/ScaledBoard";
 import type { StageLayout } from "@/lib/stage/board-scale";
 import { hpSquares } from "@/lib/stage/hud";
@@ -25,7 +25,8 @@ export interface StageHudProps {
   location?: string;
   hp: number;
   failed?: boolean;
-  onExit?: () => void;
+  /** Opens the settings dialog (owned by StoryViewer so it can mute the Stage shortcuts). */
+  onOpenSettings?: () => void;
   /** Span 100% of the viewport width (rendered inside ScaledBoard fullBleed). */
   fullWidth?: boolean;
 }
@@ -39,7 +40,7 @@ export function StageHud({
   location,
   hp,
   failed = false,
-  onExit,
+  onOpenSettings,
   fullWidth = false,
 }: StageHudProps) {
   const phone = layout === "phone";
@@ -76,25 +77,11 @@ export function StageHud({
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 12, width: phone ? 44 : 300 }}>
-        <button
-          type="button"
-          data-testid="sidebar-exit-button"
-          aria-label="Exit story"
-          onClick={onExit}
-          disabled={!onExit}
+        <SettingsGear
+          onClick={onOpenSettings}
+          disabled={!onOpenSettings}
           className={phone ? "bg-ink text-cream" : "border-2 border-smoke bg-ink text-cream"}
-          style={{
-            width: 44,
-            height: 44,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 0,
-            cursor: onExit ? "pointer" : "default",
-          }}
-        >
-          <Icon name="back" size={18} />
-        </button>
+        />
         {!phone && (
           <span
             className="font-mono text-gold"
@@ -164,7 +151,10 @@ export function StageHud({
           alignItems: "center",
           justifyContent: "flex-end",
           gap: phone ? 6 : 10,
-          width: phone ? 76 : 300,
+          // Phone: as wide as its content, never narrower than 76.
+          width: phone ? undefined : 300,
+          minWidth: phone ? 76 : undefined,
+          flexShrink: 0,
         }}
       >
         {!phone && (

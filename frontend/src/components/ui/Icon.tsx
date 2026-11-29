@@ -15,7 +15,8 @@ export type IconName =
   | "close"
   | "check"
   | "play"
-  | "alert";
+  | "alert"
+  | "settings";
 
 /** Path data per icon (24x24 grid). Kept as data so the set is easy to audit. */
 const PATHS: Record<IconName, readonly string[]> = {
@@ -29,6 +30,18 @@ const PATHS: Record<IconName, readonly string[]> = {
   check: ["M4 12l5 5L20 6"],
   play: ["M6 4l14 8-14 8z"],
   alert: ["M12 3L2 21h20z", "M12 10v5", "M12 18v.01"],
+  // Gear: a ring with eight square-capped teeth.
+  settings: [
+    "M16 12a4 4 0 1 1-8 0a4 4 0 0 1 8 0z",
+    "M12 2v3",
+    "M12 19v3",
+    "M2 12h3",
+    "M19 12h3",
+    "M4.9 4.9l2.1 2.1",
+    "M17 17l2.1 2.1",
+    "M19.1 4.9L17 7",
+    "M7 17l-2.1 2.1",
+  ],
 };
 
 export interface IconProps {

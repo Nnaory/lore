@@ -16,13 +16,16 @@
  * Built only from Kit parts and token classes (frame of 1px smoke lines, the cream `lore-dialog`
  * box, ink chips): no radius, shadow, card or spinner. The surface is the opaque Kit grid
  * (`lore-grid-bg`), so the animated global pumpkin backdrop does not run behind the scene and the
- * text. The clock counts only while the run is working. All
+ * text. The clock counts only while the run is working. A gear icon beside the clock opens the
+ * settings dialog (sound switches) without an exit button. All
  * behaviour and the data-testid values of the earlier screen are unchanged.
  */
 
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { SettingsLauncher } from "@/components/audio/SettingsGear";
+import { useSfx } from "@/components/audio/AudioProvider";
 import { AnimationProgress } from "@/components/animation/AnimationProgress";
 import { StepMarker, type StepMarkerStatus } from "@/components/setup/StepMarker";
 import { WorldScene } from "@/components/setup/WorldScene";
@@ -106,6 +109,13 @@ export function GenerationScreen({
   onRetryAnimation,
   onSkipAnimation,
 }: GenerationScreenProps) {
+  const { play } = useSfx();
+  // A soft bubble each time the run moves on to a later stage (not on failure or retry).
+  const lastStage = useRef(state.stage);
+  useEffect(() => {
+    if (ORDER[state.stage] > ORDER[lastStage.current] && state.status !== "failed") play("step");
+    lastStage.current = state.stage;
+  }, [state.stage, state.status, play]);
   const reviewing = state.stage === "reviewing";
   const failed = state.status === "failed";
   const selectedCount = state.selectedConceptIds.length;
@@ -148,14 +158,17 @@ export function GenerationScreen({
               {details ? ` · ${details}` : ""}
             </p>
           </div>
-          <span
-            data-testid="generation-clock"
-            role="timer"
-            aria-label="Time spent building"
-            className="justify-self-end font-mono text-[13px] font-bold tabular-nums text-cream md:text-[14px]"
-          >
-            {formatClock(clock.total)}
-          </span>
+          <div className="flex items-center gap-3 justify-self-end">
+            <SettingsLauncher />
+            <span
+              data-testid="generation-clock"
+              role="timer"
+              aria-label="Time spent building"
+              className="font-mono text-[13px] font-bold tabular-nums text-cream md:text-[14px]"
+            >
+              {formatClock(clock.total)}
+            </span>
+          </div>
         </header>
 
         <div className="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-[minmax(0,1fr)_380px]">
@@ -267,7 +280,10 @@ export function GenerationScreen({
                               type="checkbox"
                               data-testid={`concept-checkbox-${concept.concept_id}`}
                               checked={checked}
-                              onChange={() => onToggleConcept(concept.concept_id)}
+                              onChange={() => {
+                                play("step");
+                                onToggleConcept(concept.concept_id);
+                              }}
                               className="peer sr-only"
                             />
                             <span
