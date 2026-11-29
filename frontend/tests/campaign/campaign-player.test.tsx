@@ -162,6 +162,9 @@ describe("CampaignPlayer — branch selection (task 10.3)", () => {
 
     // 2. Exit to lobby: completed stories remain Completed, with Replay Story buttons & results access.
     act(() => {
+      fireEvent.click(view.getByTestId("settings-open"));
+    });
+    act(() => {
       fireEvent.click(view.getByTestId("sidebar-exit-button"));
     });
     act(() => {

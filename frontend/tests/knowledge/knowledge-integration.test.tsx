@@ -249,6 +249,7 @@ describe("Knowledge — survives exit", () => {
     const knowledgeCallCount = onKnowledgeUpdate.mock.calls.length;
 
     // Exit the story
+    fireEvent.click(view.getByTestId("settings-open"));
     fireEvent.click(view.getByTestId("sidebar-exit-button"));
     const dialog = view.getByTestId("exit-confirm-dialog");
     fireEvent.click(dialog.querySelector("button:last-of-type")!);
