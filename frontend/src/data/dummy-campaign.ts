@@ -1206,7 +1206,6 @@ export const dummyMaterial3: MaterialBlueprint = {
 
 /** Standard planner options used by M8 integration tests. */
 export const dummyPlannerOptions: CampaignPlannerOptions = {
-  genre: "fantasy",
   campaignId: "campaign_planned_001",
 };
 

@@ -1,14 +1,11 @@
 /**
  * chapter-choices.ts — the five CHAPTERS boxes on the Prep screen.
  *
- * Why: the canvas draws boxes 1..5 (default 3), but lib/setup only knows
- * StoryLength = "short" (3 chapters) | "medium" (5 chapters), and lib/setup must
- * not change (OQ-6). So all five boxes are drawn, only 3 and 5 are enabled
- * (3 -> short, 5 -> medium) and 1, 2, 4 are disabled (aria-disabled in the UI).
- * Pure functions that return result unions and never throw. The caller turns a
- * click on an enabled box into the existing `length_set` action.
+ * Why: the canvas draws boxes 1..5 (default 3). Every box is selectable and the
+ * chosen number is the chapter count itself (form state `chapters`), so there is
+ * no mapping and no disabled box. Pure function that returns a result union and
+ * never throws; the caller turns a click into the `chapters_set` action.
  */
-import type { StoryLength } from "@/lib/setup/create-form";
 
 /** Number of boxes drawn. */
 export const CHAPTER_BOX_COUNT = 5;
@@ -16,36 +13,28 @@ export const CHAPTER_BOX_COUNT = 5;
 export interface ChapterSquare {
   /** Chapter count shown in the box, 1..5. */
   n: number;
-  /** true for exactly the box that matches the current length. */
+  /** true for exactly the box that matches the current chapter count. */
   selected: boolean;
-  /** false for boxes with no StoryLength mapping (1, 2, 4). */
-  enabled: boolean;
+  /** Always true: every box can be chosen. */
+  enabled: true;
 }
 
 export type ChapterSquaresResult =
   | { ok: true; squares: readonly ChapterSquare[] }
-  | { ok: false; reason: "invalid_length" };
+  | { ok: false; reason: "invalid_chapters" };
 
-export type LengthForChaptersResult =
-  | { ok: true; length: StoryLength }
-  | { ok: false; reason: "unsupported_chapter_count" };
-
-const LENGTH_TO_CHAPTERS: Readonly<Record<StoryLength, number>> = { short: 3, medium: 5 };
-
-export function lengthForChapters(n: number): LengthForChaptersResult {
-  if (n === 3) return { ok: true, length: "short" };
-  if (n === 5) return { ok: true, length: "medium" };
-  return { ok: false, reason: "unsupported_chapter_count" };
-}
-
-export function chapterSquares(length: StoryLength): ChapterSquaresResult {
-  if (length !== "short" && length !== "medium") {
-    return { ok: false, reason: "invalid_length" };
+export function chapterSquares(chapters: number): ChapterSquaresResult {
+  if (
+    typeof chapters !== "number" ||
+    !Number.isInteger(chapters) ||
+    chapters < 1 ||
+    chapters > CHAPTER_BOX_COUNT
+  ) {
+    return { ok: false, reason: "invalid_chapters" };
   }
-  const active = LENGTH_TO_CHAPTERS[length];
   const squares = Array.from({ length: CHAPTER_BOX_COUNT }, (_, i): ChapterSquare => {
     const n = i + 1;
-    return { n, selected: n === active, enabled: lengthForChapters(n).ok };
+    return { n, selected: n === chapters, enabled: true };
   });
   return { ok: true, squares };
 }

@@ -1,38 +1,32 @@
 'use client';
 
 /*
- * ChaptersSection: "03 CHAPTERS" of the Preparation screen (DESIGN-SYSTEM §4.5, Prep.dc.html).
+ * ChaptersSection: "02 CHAPTERS" of the Preparation screen (DESIGN-SYSTEM §4.5, Prep.dc.html).
  * Five 44px squares in a radiogroup "Number of chapters" (selected = ember fill) and a
  * "› Advanced options" link (44px touch height) that reveals the existing AdvancedOptions
- * panel, passed in as `advanced`. OQ-6: lib/setup only knows short (3) and medium (5), so
- * all five boxes are drawn but 1, 2 and 4 are aria-disabled. A click on an enabled box maps
- * through lengthForChapters and calls onLengthChange (the page dispatches `length_set`).
+ * panel, passed in as `advanced`.
+ * All five boxes are selectable; a click calls onChaptersChange(n) (the page dispatches
+ * `chapters_set`).
  */
 import { useState, type ReactNode } from 'react';
 import { SectionLabel } from '@/components/ui/SectionLabel';
-import { chapterSquares, lengthForChapters } from '@/lib/prep/chapter-choices';
-import type { StoryLength } from '@/lib/setup/create-form';
+import { chapterSquares } from '@/lib/prep/chapter-choices';
 
 export interface ChaptersSectionProps {
-  length: StoryLength;
-  onLengthChange: (length: StoryLength) => void;
+  chapters: number;
+  onChaptersChange: (chapters: number) => void;
   /** Content shown when "Advanced options" is open (the existing AdvancedOptions). */
   advanced?: ReactNode;
 }
 
-export function ChaptersSection({ length, onLengthChange, advanced }: ChaptersSectionProps) {
+export function ChaptersSection({ chapters, onChaptersChange, advanced }: ChaptersSectionProps) {
   const [open, setOpen] = useState(false);
-  const result = chapterSquares(length);
+  const result = chapterSquares(chapters);
   const squares = result.ok ? result.squares : [];
-
-  function pick(n: number) {
-    const mapped = lengthForChapters(n);
-    if (mapped.ok) onLengthChange(mapped.length);
-  }
 
   return (
     <section className="mt-[22px] md:mt-[30px]" data-testid="chapters-section">
-      <SectionLabel number="03" title="CHAPTERS" />
+      <SectionLabel number="02" title="CHAPTERS" />
       <div className="mt-3 flex flex-col md:mt-3.5 md:flex-row md:items-center md:justify-between">
         <div
           role="radiogroup"
@@ -46,16 +40,13 @@ export function ChaptersSection({ length, onLengthChange, advanced }: ChaptersSe
               type="button"
               role="radio"
               aria-checked={sq.selected}
-              aria-disabled={sq.enabled ? undefined : true}
               data-testid={`chapters-${sq.n}`}
-              onClick={() => {
-                if (sq.enabled) pick(sq.n);
-              }}
+              onClick={() => onChaptersChange(sq.n)}
               className={`h-11 w-full border-2 md:w-11 font-mono text-[15px] font-bold ${
                 sq.selected
                   ? 'border-ember bg-ember text-ink'
                   : 'border-smoke bg-transparent text-cream'
-              } ${sq.enabled ? 'cursor-pointer' : 'cursor-not-allowed text-muted'}`}
+              } cursor-pointer`}
             >
               {sq.n}
             </button>

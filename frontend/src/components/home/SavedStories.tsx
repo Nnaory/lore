@@ -2,7 +2,9 @@
  * SavedStories
  *
  * Lists campaigns saved in this browser (IndexedDB) with progress, a
- * link to continue, and a two-step delete. Flat Kit layout (no card): rows\n * split by 1px smoke lines on a transparent surface so the backdrop shows. Renders nothing until mounted
+ * link to continue, and a two-step delete. Flat Kit layout (no card): rows
+ * split by 1px smoke lines on a transparent surface so the backdrop shows. A row is the title
+ * plus source file and progress; no genre (every story is Halloween). Renders nothing until mounted
  * (storage is browser-only) and nothing when there are no saved stories.
  */
 
@@ -12,12 +14,6 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { deleteProject, listProjects, type ProjectSummary } from "@/lib/state/project-store";
-
-const GENRE_LABEL: Record<string, string> = {
-  fantasy: "Fantasy",
-  modern: "Non-fiction",
-  science_fiction: "Sci-fi",
-};
 
 export function SavedStories() {
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
@@ -61,7 +57,7 @@ export function SavedStories() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-bold text-cream">{p.title}</p>
                 <p className="truncate font-mono text-[12px] text-muted">
-                  {GENRE_LABEL[p.genre] ?? p.genre} · {p.source_name} ·{" "}
+                  {p.source_name} ·{" "}
                   {done ? "Completed" : `${p.stories_completed}/${p.stories_total} stories`}
                 </p>
               </div>

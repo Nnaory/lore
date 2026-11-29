@@ -4,7 +4,7 @@
  * 01 Material: upload a PDF/DOCX/PPTX/TXT/MD (read in the browser), then
  *    choose which sections to use. A file is required; typed text is only
  *    extra instructions (under Advanced options), never material.
- * 02 World: pick a genre. 03 Chapters: story length plus advanced options.
+ * 02 Chapters: chapter count (1..5) plus advanced options. There is no world/genre step: every story is Halloween.
  * A file attached on the home page (with any instructions typed there) arrives here already chosen
  * (lib/setup/pending-material) and is read as if it were added in step 01.
  * "Build the world" (80px action bar) opens the staged generation screen (concepts → the
@@ -33,7 +33,6 @@ import { takePendingMaterial } from "@/lib/setup/pending-material";
 import { GenerationScreen } from "@/components/setup/GenerationScreen";
 import { MaterialInput } from "@/components/setup/MaterialInput";
 import { DocumentCard } from "@/components/setup/DocumentCard";
-import { GenrePicker, GENRE_CHOICES } from "@/components/setup/GenrePicker";
 import { PrepColumn } from "@/components/setup/PrepColumn";
 import { ChaptersSection } from "@/components/setup/ChaptersSection";
 import { AdvancedOptions } from "@/components/setup/AdvancedOptions";
@@ -46,7 +45,6 @@ const BLOCKER_HINT: Record<SubmitBlocker, string> = {
   no_sections: "Select at least one section.",
   too_short: "The selected text is too short to build a story from.",
   too_long: "The selected text is over the limit — deselect some sections.",
-  no_genre: "Choose a world for your story.",
 };
 
 type BuiltCampaign = Pick<GenerationResult, "campaign" | "stories" | "material"> & { saveError: string };
@@ -56,6 +54,11 @@ function sourceLabel(doc: ExtractedDocument | null): string {
   const n = doc.stats.units;
   const noun = doc.file_type === "pdf" ? "page" : doc.file_type === "pptx" ? "slide" : "section";
   return `${doc.file_name} · ${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
+/** `1 chapter`, `3 chapters`. */
+function chapterCountLabel(n: number): string {
+  return `${n} chapter${n === 1 ? "" : "s"}`;
 }
 
 export default function CreatePage() {
@@ -148,8 +151,7 @@ export default function CreatePage() {
     setGenerating(false);
   }
 
-  const worldLabel = GENRE_CHOICES.find((c) => c.genre === state.genre)?.label ?? "";
-  const chapters = state.length === "medium" ? 5 : 3;
+  const chapters = state.chapters;
 
   if (built) {
     return (
@@ -171,7 +173,7 @@ export default function CreatePage() {
       <GenerationScreen
         state={generation.state}
         sourceLabel={sourceLabel(readyDocument)}
-        details={`${worldLabel} · ${chapters} chapters`}
+        details={chapterCountLabel(chapters)}
         onToggleConcept={generation.toggleConcept}
         onConfirmConcepts={generation.confirmConcepts}
         onRetry={generation.retry}
@@ -182,7 +184,7 @@ export default function CreatePage() {
     );
   }
 
-  const status = blocker ? BLOCKER_HINT[blocker] : `Ready · ${chapters} chapters · ${worldLabel}`;
+  const status = blocker ? BLOCKER_HINT[blocker] : `Ready · ${chapterCountLabel(chapters)}`;
 
   return (
     <div data-testid="create-page">
@@ -204,16 +206,9 @@ export default function CreatePage() {
           </div>
         </section>
 
-        <section className="mt-[22px] md:mt-[30px]" data-testid="world-section">
-          <SectionLabel number="02" title="WORLD" />
-          <div className="mt-3 md:mt-3.5">
-            <GenrePicker value={state.genre} onChange={(genre) => dispatch({ type: "genre_set", genre })} />
-          </div>
-        </section>
-
         <ChaptersSection
-          length={state.length}
-          onLengthChange={(length) => dispatch({ type: "length_set", length })}
+          chapters={state.chapters}
+          onChaptersChange={(chapters) => dispatch({ type: "chapters_set", chapters })}
           advanced={
             <AdvancedOptions
               language={state.language}
