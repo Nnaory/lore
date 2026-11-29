@@ -62,7 +62,7 @@ variable "protect_data" {
 variable "site_address" {
   description = "Optional domain name for Caddy TLS (empty serves HTTP on :80)."
   type        = string
-  default     = ""
+  default     = "lore.voltatile.tech"
 }
 
 # Animation feature (spec ai-remotion-animation, design 8.1). CI has no tfvars, so values are
