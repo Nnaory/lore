@@ -12,6 +12,8 @@
 "use client";
 
 import { useState } from "react";
+import { useSfx } from "@/components/audio/AudioProvider";
+import { RESULT_SFX_DELAY_SECONDS } from "@/lib/audio/sfx-defs";
 import type { Puzzle } from "@/lib/types/puzzle";
 import { validateMultipleChoice, type ValidationResult } from "@/lib/game/answer-validator";
 
@@ -30,6 +32,7 @@ export type PuzzleInteractionCallbacks = {
 
 export function usePuzzleInteraction(puzzle: Puzzle, callbacks: PuzzleInteractionCallbacks) {
   const { onIncorrect, onBadBranch, onAnswerSubmitted, isFailed = false, badBranchChoiceIds } = callbacks;
+  const { play } = useSfx();
   const [selectedChoiceId, setSelectedChoiceId] = useState<string | null>(null);
   const [interactionState, setInteractionState] = useState<PuzzleInteractionState>("idle");
   const [lastResult, setLastResult] = useState<ValidationResult | null>(null);
@@ -41,6 +44,7 @@ export function usePuzzleInteraction(puzzle: Puzzle, callbacks: PuzzleInteractio
 
   function select(choiceId: string) {
     if (isCorrect || isFailed) return;
+    play("select");
     setSelectedChoiceId(choiceId);
     if (interactionState === "incorrect") {
       setInteractionState("idle");
@@ -54,6 +58,12 @@ export function usePuzzleInteraction(puzzle: Puzzle, callbacks: PuzzleInteractio
     setIsSubmitting(true);
     const result = validateMultipleChoice(puzzle, selectedChoiceId);
     setLastResult(result);
+
+    // Sounds only mirror the result the engine already decided: one tap, then one result sound.
+    if (result.outcome === "correct" || result.outcome === "incorrect") {
+      play("confirm");
+      play(result.outcome === "correct" ? "correct" : "wrong", RESULT_SFX_DELAY_SECONDS);
+    }
 
     if (result.outcome === "correct") {
       setInteractionState("correct");

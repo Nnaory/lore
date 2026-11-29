@@ -14,11 +14,13 @@
 
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useSfx } from "@/components/audio/AudioProvider";
 import { chooseFile, decideSend } from "@/lib/home/composer-state";
 import { setPendingMaterial } from "@/lib/setup/pending-material";
 
 export function useHomeComposer(onFileChange?: (file: File | null) => void) {
   const router = useRouter();
+  const { play } = useSfx();
   const [text, setText] = useState("");
   const [file, setFileState] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -56,6 +58,7 @@ export function useHomeComposer(onFileChange?: (file: File | null) => void) {
       setNeedsFile(true);
       return false;
     }
+    play("confirm");
     setPendingMaterial({ file: decision.file, instructions: decision.instructions });
     router.push("/create");
     setText("");
