@@ -10,8 +10,9 @@
  * the puzzle interaction (`validateMultipleChoice`). Test ids are the plain buttons' ids
  * (`puzzle-choices`, `choice-<id>`), so everything that clicks an answer works unchanged.
  *
- * A claim longer than its box is clamped to a few lines; hovering or focusing the column shows the
- * whole claim over the column (no layout shift, nothing is cut off), and it is also the tooltip.
+ * Nothing is cut off and nothing moves on hover: the question wraps over as many lines as it
+ * needs, and a claim fills the space between the name and the button, shrinking its type for long
+ * text and scrolling inside its slot (keyboard focusable) when it is still longer.
  */
 
 "use client";
@@ -30,9 +31,20 @@ type VoiceCouncilProps = {
   /** True once the right answer was submitted: the voices lock. */
   locked: boolean;
   onSelect: (choiceId: string) => void;
+  /** Short variant under a picture: smaller bust, tighter spacing. */
+  compact?: boolean;
 };
 
 const BUST_FONT_PX = 4;
+const BUST_FONT_PX_COMPACT = 2.5;
+
+/** Longer claims get a smaller size so more of them fits without scrolling. */
+function claimSizeClass(text: string, compact = false): string {
+  if (compact) return text.length <= 70 ? "text-[11px] leading-[1.35]" : "text-[10px] leading-[1.3]";
+  if (text.length <= 60) return "text-[13px] leading-[1.45]";
+  if (text.length <= 120) return "text-[12px] leading-[1.4]";
+  return "text-[11px] leading-[1.35]";
+}
 
 function VoiceColumn({
   voice,
@@ -40,7 +52,9 @@ function VoiceColumn({
   selected,
   locked,
   onSelect,
+  compact,
 }: {
+  compact: boolean;
   voice: Voice;
   language: CouncilLanguage;
   selected: boolean;
@@ -50,6 +64,52 @@ function VoiceColumn({
   const layers = useMemo(() => renderBust(voice.castId, "calm"), [voice.castId]);
   const pixelRatio = useBoardPixelRatio();
   const text = councilText(language);
+  if (compact) {
+    // Beside a picture: one row per voice, top to bottom (bust, name and claim, button).
+    return (
+      <div
+        className={`group/voice relative flex min-h-0 min-w-0 flex-1 items-center gap-2 px-2 py-1 ${
+          selected ? "bg-smoke/60" : ""
+        }`}
+      >
+        <div className="w-[44px] shrink-0">
+          <AsciiArt layers={layers} fontPx={BUST_FONT_PX_COMPACT} pixelRatio={pixelRatio} label={voice.name} />
+        </div>
+        <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col justify-center gap-0.5">
+          <p className="m-0 flex items-baseline gap-1.5 font-mono">
+            <span className={`text-[11px] font-bold uppercase tracking-[0.1em] ${VOICE_NAME_CLASS[voice.castId]}`}>
+              {voice.name}
+            </span>
+            <span className="truncate text-[10px] text-muted">{voice.role}</span>
+          </p>
+          <div
+            tabIndex={0}
+            role="group"
+            aria-label={`${voice.name}: ${voice.text}`}
+            data-testid={`voice-claim-${voice.choiceId}`}
+            className="min-h-0 overflow-y-auto focus-visible:outline focus-visible:outline-1 focus-visible:outline-gold"
+          >
+            <p className={`m-0 break-words font-mono text-cream ${claimSizeClass(voice.text, true)}`}>
+              {"\u201C"}{voice.text}{"\u201D"}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          data-testid={`choice-${voice.choiceId}`}
+          aria-pressed={selected}
+          disabled={locked}
+          title={voice.text}
+          onClick={onSelect}
+          className={`min-h-[44px] w-[100px] shrink-0 cursor-pointer whitespace-nowrap border-2 px-0.5 font-mono text-[10px] font-bold disabled:cursor-not-allowed ${
+            selected ? "border-ember bg-ember text-ink" : "border-cream bg-transparent text-cream"
+          }`}
+        >
+          {text.trust(voice.name)}
+        </button>
+      </div>
+    );
+  }
   return (
     <div
       className={`group/voice relative flex min-w-0 flex-1 flex-col items-center gap-2 px-3 py-3 ${
@@ -63,12 +123,16 @@ function VoiceColumn({
         </span>
         <span className="truncate text-[11px] text-muted">{voice.role}</span>
       </p>
-      {/* Fixed-height slot: the claim grows over what is below it on hover, so nothing moves. */}
-      <div className="relative h-[84px] w-full">
-        <p
-          title={voice.text}
-          className="pointer-events-none absolute inset-x-0 top-0 m-0 line-clamp-4 bg-ink text-center font-mono text-[13px] leading-[1.45] text-cream group-focus-within/voice:bottom-0 group-focus-within/voice:top-auto group-focus-within/voice:z-20 group-focus-within/voice:line-clamp-none group-focus-within/voice:border group-focus-within/voice:border-gold group-focus-within/voice:p-2 group-hover/voice:bottom-0 group-hover/voice:top-auto group-hover/voice:z-20 group-hover/voice:line-clamp-none group-hover/voice:border group-hover/voice:border-gold group-hover/voice:p-2"
-        >
+      {/* The claim takes all the room between the name and the button. Long claims get a smaller
+          size and, if still too long, scroll inside the slot: always complete, never reflowed. */}
+      <div
+        tabIndex={0}
+        role="group"
+        aria-label={`${voice.name}: ${voice.text}`}
+        data-testid={`voice-claim-${voice.choiceId}`}
+        className="flex min-h-[60px] w-full flex-1 overflow-y-auto focus-visible:outline focus-visible:outline-1 focus-visible:outline-gold"
+      >
+        <p className={`m-auto w-full break-words text-center font-mono text-cream ${claimSizeClass(voice.text)}`}>
           {"\u201C"}{voice.text}{"\u201D"}
         </p>
       </div>
@@ -89,13 +153,44 @@ function VoiceColumn({
   );
 }
 
-export function VoiceCouncil({ question, voices, language, selectedChoiceId, locked, onSelect }: VoiceCouncilProps) {
+export function VoiceCouncil({ question, voices, language, selectedChoiceId, locked, onSelect, compact = false }: VoiceCouncilProps) {
   const text = councilText(language);
+  if (compact) {
+    return (
+      <div data-testid="voice-council" className="flex h-full min-h-0 w-full flex-col">
+        <h3 className="sr-only">{question}</h3>
+        <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+          <span className="font-mono text-[11px] tracking-[0.12em] text-gold">{text.title}</span>
+          <span className="shrink-0 bg-ember px-2 py-1 font-mono text-[10px] font-bold tracking-[0.12em] text-ink">
+            {text.pickOne}
+          </span>
+        </div>
+        <div
+          data-testid="puzzle-choices"
+          role="group"
+          aria-label="Answer choices"
+          className="flex min-h-0 flex-1 flex-col divide-y divide-smoke border-t border-smoke"
+        >
+          {voices.map((voice) => (
+            <VoiceColumn
+              key={voice.choiceId}
+              voice={voice}
+              language={language}
+              selected={selectedChoiceId === voice.choiceId}
+              locked={locked}
+              compact
+              onSelect={() => onSelect(voice.choiceId)}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
   return (
     <div data-testid="voice-council" className="absolute inset-0 flex flex-col">
-      <div className="flex items-center justify-between gap-3 px-4 pt-2">
-        <p className="m-0 min-w-0 truncate font-mono text-[11px] tracking-[0.12em] text-gold">
-          {text.title} <span className="tracking-normal text-muted" title={question}>/ {question}</span>
+      <div className="flex items-start justify-between gap-3 px-4 pt-2">
+        <p className="m-0 min-w-0 break-words font-mono text-[11px] leading-[1.45] tracking-[0.12em] text-gold">
+          {text.title} <span className="tracking-normal text-muted">/ {question}</span>
         </p>
         <span className="shrink-0 bg-ember px-2 py-1 font-mono text-[11px] font-bold tracking-[0.12em] text-ink">
           {text.pickOne}
@@ -114,6 +209,7 @@ export function VoiceCouncil({ question, voices, language, selectedChoiceId, loc
             language={language}
             selected={selectedChoiceId === voice.choiceId}
             locked={locked}
+            compact={compact}
             onSelect={() => onSelect(voice.choiceId)}
           />
         ))}
