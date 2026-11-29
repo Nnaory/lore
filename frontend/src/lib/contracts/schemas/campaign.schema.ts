@@ -15,6 +15,8 @@ export const GenreSchema = z.enum([
   "survival",
   "horror",
   "custom",
+  // New campaigns. The values above are kept so saved projects still parse.
+  "halloween",
 ]);
 
 export const CharacterSchema = z.object({

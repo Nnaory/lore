@@ -18,7 +18,10 @@ from pydantic_core import PydanticCustomError
 
 from app.ai.zod_compat import ZodModel
 
+# Players no longer pick a genre: every new campaign is "halloween". The older values stay valid
+# because saved projects (IndexedDB, Postgres) carry them and send them back to later endpoints.
 Genre = Literal[
+    "halloween",
     "fantasy",
     "modern",
     "science_fiction",

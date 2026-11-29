@@ -164,8 +164,11 @@ export function GenerationScreen({
             <WorldScene expression={hazelExpression(state)} words={words} />
           </div>
 
-          {/* Stages, log and animations */}
-          <aside className="flex flex-col gap-8 px-5 pb-2 md:border-l md:border-smoke md:px-8 md:py-8">
+          {/* Stages, log and animations. On desktop the column is taken out of the layout flow
+              (absolute inside a relative cell) and scrolls by itself, so lines added to it never
+              make the row taller and the scene (Hazel) stays where it is. */}
+          <div className="relative md:border-l md:border-smoke">
+          <aside className="flex flex-col gap-8 px-5 pb-2 md:absolute md:inset-0 md:overflow-y-auto md:px-8 md:py-8">
             <section className="hidden md:block" aria-label="Stages">
               <h2 className="m-0 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-muted">Stages</h2>
               <ol className="m-0 mt-3 flex list-none flex-col p-0" aria-label="Progress" data-testid="generation-steps">
@@ -217,6 +220,7 @@ export function GenerationScreen({
 
             <AnimationProgress state={state} onRetry={onRetryAnimation} onSkip={onSkipAnimation} />
           </aside>
+          </div>
         </div>
 
         {/* Hazel's dialogue: what she is doing, the concept review, the world preview, failure */}

@@ -28,6 +28,12 @@ limit was split further.
 On 27 Nov 2026 the `runs` were regenerated after adding `puzzle.narrative_context` chunking
 (`app/ai/chunking.py`), tightening puzzle/feedback prompt limits (`prompts/story_generator.py`),
 and wording `VISUAL_DROPPED` neutrally for both lesson and puzzle illustrations.
+
+On the Halloween-only change the same prompt fields (`prompt`, `promptSha256`, `promptLength`) of
+all 17 runs were regenerated, because the story prompt no longer has "Genre: ..." and now carries
+the Halloween theme brief (`THEME_BRIEF`). Each regenerated run still returned the identical
+`result`; only the prompt text changed. `cases` keep their legacy `campaign.genre` values on
+purpose: they double as proof that saved campaigns with an old genre still work.
 """
 
 from __future__ import annotations

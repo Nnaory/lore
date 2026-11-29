@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from app.ai.campaign_templates import GENRE_LABEL
+from app.ai.campaign_templates import THEME_BRIEF
 from app.ai.contracts.requests import PlanCampaignRequest
 
 SYSTEM_PROMPT = "You are a narrative designer for educational games. Respond with JSON only."
@@ -31,11 +31,12 @@ def build_campaign_prompt(skeleton: dict[str, Any], request: PlanCampaignRequest
         stories.append(story)
     options = request.options
     language = "Indonesian" if options.language == "id" else "English"
-    genre = skeleton["genre"]
     cast = [f"{c['character_id']} ({c['name']}, {c['role']})" for c in skeleton["characters"]]
     lines = [
-        "Design the world for an interactive learning story. "
-        f"Genre: {GENRE_LABEL.get(genre, genre)}.",
+        "Design the world for an interactive learning story.",
+        f"Theme (required): {THEME_BRIEF} Choose the world yourself, a fantasy realm or an "
+        "ordinary place, to fit the material and the player's wishes. Use Halloween imagery in "
+        "the title, premise, setting, tone, main_conflict, world_rules and every story title.",
         f"Write every field in {language}.",
         (
             f"Player's wishes (follow them unless unsafe): {options.custom_instructions}"

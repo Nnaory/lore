@@ -49,15 +49,11 @@ Rules:
 # fmt: on
 
 
-def build_material_analysis_prompt(
-    material: str, context: dict[str, Any] | None, genre: str | None
-) -> str:
+def build_material_analysis_prompt(material: str, context: dict[str, Any] | None) -> str:
     """Build the user prompt with the material and optional context."""
     prompt = "Analyze the following learning material and produce a MaterialBlueprint.\n\n"
     prompt += f"--- MATERIAL START ---\n{material.strip()}\n--- MATERIAL END ---\n"
     if context:
         prompt += f"\nContext: {json.dumps(context, indent=2, ensure_ascii=False)}\n"
-    if genre:
-        prompt += f"\nGenre hint: {genre} (use only for framing examples, not academic content)\n"
     prompt += "\nReturn ONLY the JSON MaterialBlueprint."
     return prompt

@@ -3,8 +3,8 @@
 Why: spec ui-redesign (R16) fixed the campaign cast to Eldric, Mira, Hazel, Varr and Nyx. A user
 reported other names in stories made from material. Backend-side, the names can only come from the
 templates, the engine's own text, or free text Gemini writes. These tests cover the first two for
-every genre and check that both prompts tell Gemini to use the given names only. Text Gemini
-writes freely cannot be checked here.
+the Halloween template and check that both prompts tell Gemini to use the given names only. Text
+Gemini writes freely cannot be checked here.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from app.ai.campaign_templates import CAST_IDS, GENRE_TEMPLATES
+from app.ai.campaign_templates import CAST_IDS, HALLOWEEN_TEMPLATE
 from app.ai.contracts.requests import GenerateStoryRequest
 from app.ai.prompts.story_generator import build_story_prompt
 from app.ai.story_generator_engine import StoryEngineSuccess, build_story_blueprint
@@ -28,8 +28,7 @@ OLD_NAMES = ("Lyra", "Maren", "Tobi", "Professor", "Apprentice Keeper", "char_01
 CASES = load_fixture("story-parity.snapshot.json")["cases"]
 
 
-def _kit_characters(genre: str) -> list[dict[str, Any]]:
-    template = GENRE_TEMPLATES[genre]
+def _kit_characters() -> list[dict[str, Any]]:
     return [
         {
             "character_id": c.character_id,
@@ -38,26 +37,26 @@ def _kit_characters(genre: str) -> list[dict[str, Any]]:
             "description": c.description,
             "expressions": {"neutral": "(-_-)", "worried": "(>_<)", "approving": "(^_^)"},
         }
-        for c in template.characters
+        for c in HALLOWEEN_TEMPLATE.characters
     ]
 
 
-def _request(genre: str) -> GenerateStoryRequest:
+def _request(genre: str = "halloween") -> GenerateStoryRequest:
     body = copy.deepcopy(CASES["one"]["request"])
-    body["campaign"]["characters"] = _kit_characters(genre)
+    body["campaign"]["characters"] = _kit_characters()
     body["campaign"]["genre"] = genre
     return GenerateStoryRequest.model_validate(body)
 
 
-@pytest.mark.parametrize("genre", sorted(GENRE_TEMPLATES))
-def test_every_genre_template_uses_exactly_the_kit_cast(genre: str) -> None:
-    characters = GENRE_TEMPLATES[genre].characters
+def test_halloween_template_uses_exactly_the_kit_cast() -> None:
+    characters = HALLOWEEN_TEMPLATE.characters
     assert [c.character_id for c in characters] == list(CAST_IDS)
     assert [c.name for c in characters] == [KIT_NAMES[i] for i in CAST_IDS]
 
 
-@pytest.mark.parametrize("genre", sorted(GENRE_TEMPLATES))
+@pytest.mark.parametrize("genre", ["halloween", "fantasy"])
 def test_story_skeleton_and_prompt_name_only_kit_characters(genre: str) -> None:
+    # "fantasy" is a legacy value from a saved project; it must behave the same.
     request = _request(genre)
     engine = build_story_blueprint(request)
     assert isinstance(engine, StoryEngineSuccess)
@@ -84,7 +83,7 @@ def test_story_skeleton_and_prompt_name_only_kit_characters(genre: str) -> None:
 
 
 def test_story_prompt_tells_gemini_to_use_the_given_names_only() -> None:
-    request = _request("fantasy")
+    request = _request()
     engine = build_story_blueprint(request)
     assert isinstance(engine, StoryEngineSuccess)
     prompt = build_story_prompt(request, engine.blueprint)

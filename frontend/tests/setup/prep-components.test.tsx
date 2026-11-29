@@ -1,13 +1,12 @@
 /**
  * Tests — Prep screen components (PrepColumn, SectionLabel, MaterialInput,
- * DocumentCard, GenrePicker, action bar)
+ * DocumentCard, action bar)
  *
  * @vitest-environment jsdom
  *
  * Covers what chapters-section.test.tsx and create-page.test.tsx do not:
- * the column frame, the drop zone vs file card states, the single-select world
- * picker, the action bar styling, and that a rejected file keeps the player's
- * world, chapter count and instructions (Requirements 9.6, 9.7, 9.8, 9.11, 9.12).
+ * the column frame, the drop zone vs file card states, the action bar styling, and that a rejected file keeps the player's
+ * chapter count and instructions (Requirements 9.6, 9.7, 9.8, 9.11, 9.12).
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -16,7 +15,6 @@ import CreatePage from "@/app/create/page";
 import { PrepColumn } from "@/components/setup/PrepColumn";
 import { MaterialInput } from "@/components/setup/MaterialInput";
 import { DocumentCard } from "@/components/setup/DocumentCard";
-import { GenrePicker } from "@/components/setup/GenrePicker";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { MAX_FILE_BYTES } from "@/lib/ingest/limits";
 import { takePendingMaterial } from "@/lib/setup/pending-material";
@@ -64,10 +62,10 @@ describe("PrepColumn", () => {
 
 describe("SectionLabel", () => {
   it("shows the number and title with a decorative rule", () => {
-    render(<SectionLabel number="02" title="WORLD" data-testid="label" />);
+    render(<SectionLabel number="02" title="CHAPTERS" data-testid="label" />);
     const label = screen.getByTestId("label");
     expect(within(label).getByText("02")).toBeTruthy();
-    expect(within(label).getByText("WORLD")).toBeTruthy();
+    expect(within(label).getByText("CHAPTERS")).toBeTruthy();
     expect(label.querySelector('[aria-hidden="true"]')).not.toBeNull();
   });
 });
@@ -155,31 +153,6 @@ describe("DocumentCard", () => {
   });
 });
 
-describe("GenrePicker", () => {
-  it("lays out three columns with none selected when value is null", () => {
-    render(<GenrePicker value={null} onChange={() => {}} />);
-    expect(screen.getByTestId("genre-picker").className).toContain("grid-cols-3");
-    const radios = screen.getAllByRole("radio");
-    expect(radios).toHaveLength(3);
-    expect(radios.filter((r) => (r as HTMLInputElement).checked)).toHaveLength(0);
-  });
-
-  it("selects exactly one cell and reports the choice", () => {
-    const onChange = vi.fn();
-    const { rerender } = render(<GenrePicker value="modern" onChange={onChange} />);
-    expect(screen.getByTestId("genre-modern").className).toContain("bg-cream");
-    expect(screen.getByTestId("genre-fantasy").className).not.toContain("bg-cream");
-    expect(screen.getAllByRole("radio").filter((r) => (r as HTMLInputElement).checked)).toHaveLength(1);
-
-    fireEvent.click(screen.getByTestId("genre-fantasy").querySelector("input")!);
-    expect(onChange).toHaveBeenCalledWith("fantasy");
-
-    rerender(<GenrePicker value="fantasy" onChange={onChange} />);
-    expect(screen.getAllByRole("radio").filter((r) => (r as HTMLInputElement).checked)).toHaveLength(1);
-    expect(screen.getByTestId("genre-modern").className).not.toContain("bg-cream");
-  });
-});
-
 describe("Prep action bar", () => {
   it("is smoke/muted with aria-disabled and a hint while blocked", () => {
     render(<CreatePage />);
@@ -192,26 +165,30 @@ describe("Prep action bar", () => {
     expect(screen.getByTestId("submit-hint").textContent).toBe("Upload a material file to begin.");
   });
 
-  it("is ember/ink and announces Ready with chapters and world once complete", async () => {
+  it("is ember/ink and announces Ready with the chapter count once material is loaded", async () => {
     render(<CreatePage />);
     await uploadFile(new File([NOTES], "notes.txt", { type: "text/plain" }), "document-stats");
-    fireEvent.click(screen.getByTestId("genre-modern").querySelector("input")!);
 
     const button = screen.getByTestId("build-button");
     expect(button).toBeEnabled();
     expect(button.getAttribute("aria-disabled")).toBe("false");
     expect(button.className).toContain("bg-ember");
     expect(button.className).toContain("text-ink");
-    expect(screen.getByTestId("submit-hint").textContent).toBe("Ready · 3 chapters · Non-fiction");
+    expect(screen.getByTestId("submit-hint").textContent).toBe("Ready · 3 chapters");
 
+    for (const n of [1, 2, 4, 5]) {
+      fireEvent.click(screen.getByTestId(`chapters-${n}`));
+      expect(screen.getByTestId("submit-hint").textContent).toContain(`${n} chapter${n === 1 ? "" : "s"}`);
+      expect(screen.getByTestId(`chapters-${n}`).getAttribute("aria-checked")).toBe("true");
+      expect(screen.getAllByRole("radio").filter((r) => r.getAttribute("aria-checked") === "true")).toHaveLength(1);
+    }
     fireEvent.click(screen.getByTestId("chapters-5"));
-    expect(screen.getByTestId("submit-hint").textContent).toBe("Ready · 5 chapters · Non-fiction");
+    expect(screen.getByTestId("submit-hint").textContent).toBe("Ready · 5 chapters");
   });
 });
 
 describe("Prep — a rejected file keeps the player's choices", () => {
   async function setChoices() {
-    fireEvent.click(screen.getByTestId("genre-science_fiction").querySelector("input")!);
     fireEvent.click(screen.getByTestId("chapters-5"));
     fireEvent.click(screen.getByTestId("advanced-toggle"));
     fireEvent.change(screen.getByLabelText("Instructions for the storyteller"), {
@@ -220,16 +197,13 @@ describe("Prep — a rejected file keeps the player's choices", () => {
   }
 
   function expectChoicesKept() {
-    expect((screen.getByTestId("genre-science_fiction").querySelector("input") as HTMLInputElement).checked).toBe(
-      true
-    );
     expect(screen.getByTestId("chapters-5").getAttribute("aria-checked")).toBe("true");
     expect((screen.getByLabelText("Instructions for the storyteller") as HTMLTextAreaElement).value).toBe(
       "focus on dot products"
     );
   }
 
-  it("keeps world, chapters and instructions after an unsupported type, and blocks Build", async () => {
+  it("keeps chapters and instructions after an unsupported type, and blocks Build", async () => {
     render(<CreatePage />);
     await setChoices();
     await uploadFile(new File(["x"], "lecture.ppt", { type: "application/vnd.ms-powerpoint" }), "document-error");

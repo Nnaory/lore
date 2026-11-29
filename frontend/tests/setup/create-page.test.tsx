@@ -3,8 +3,8 @@
  *
  * @vitest-environment jsdom
  *
- * Drives the page the way a user would: upload a material file, pick a
- * world, build, review the concepts, and land on the saved story. Backend
+ * Drives the page the way a user would: upload a material file,
+ * build (there is no world step), review the concepts, and land on the saved story. Backend
  * calls go to a fake fetch that serves the backend's fixtures
  * (tests/fixtures/backend-fetch.ts).
  */
@@ -48,10 +48,6 @@ async function uploadMaterial(text: string, name = "notes.txt") {
   const file = new File([text], name, { type: "text/plain" });
   fireEvent.change(screen.getByTestId("material-file-input"), { target: { files: [file] } });
   await screen.findByTestId("document-stats", {}, { timeout: 10_000 });
-}
-
-function chooseGenre(genre: string) {
-  fireEvent.click(screen.getByTestId(`genre-${genre}`).querySelector("input")!);
 }
 
 describe("/create — material sent from the home page", () => {
@@ -98,11 +94,10 @@ describe("/create — material sent from the home page", () => {
     expect(screen.getByTestId("material-dropzone")).toBeTruthy();
   });
 
-  it("still lets the player choose a world and build", async () => {
+  it("lets the player build a sent file straight away (no world step)", async () => {
     setPendingMaterial({ file: new File([NOTES], "week3.txt", { type: "text/plain" }), instructions: "" });
     render(<CreatePage />);
     await screen.findByTestId("document-stats", {}, { timeout: 10_000 });
-    chooseGenre("fantasy");
 
     expect(screen.getByTestId("build-button")).toBeEnabled();
   });
@@ -161,7 +156,6 @@ describe("/create — material step", () => {
   it("blocks building when the selected text is over the limit", async () => {
     render(<CreatePage />);
     await uploadMaterial("x".repeat(MAX_MATERIAL_CHARS + 100));
-    chooseGenre("fantasy");
     expect(screen.getByTestId("build-button")).toBeDisabled();
     expect(screen.getByTestId("submit-hint").textContent).toContain("over the limit");
   });
@@ -173,19 +167,30 @@ describe("/create — build", () => {
     vi.stubGlobal("fetch", route.fetchImpl);
     render(<CreatePage />);
     await uploadMaterial(NOTES);
-    chooseGenre("fantasy");
     await act(async () => {
       fireEvent.click(screen.getByTestId("build-button"));
     });
     return route;
   }
 
-  it("enables building once material and a world are chosen", async () => {
+  it("enables building as soon as material is loaded (no world step)", async () => {
     render(<CreatePage />);
     await uploadMaterial(NOTES);
-    expect(screen.getByTestId("submit-hint").textContent).toBe("Choose a world for your story.");
-    chooseGenre("science_fiction");
     expect(screen.getByTestId("build-button")).toBeEnabled();
+    expect(screen.getByTestId("submit-hint").textContent).toBe("Ready · 3 chapters");
+    expect(screen.queryByTestId("genre-picker")).toBeNull();
+    expect(screen.queryByTestId("world-section")).toBeNull();
+  });
+
+  it("numbers the sections 01 MATERIAL and 02 CHAPTERS", async () => {
+    render(<CreatePage />);
+    const text = screen.getByTestId("create-page").textContent ?? "";
+    expect(text).toContain("01");
+    expect(text).toContain("MATERIAL");
+    expect(text).toContain("02");
+    expect(text).toContain("CHAPTERS");
+    expect(text).not.toContain("WORLD");
+    expect(text).not.toContain("03");
   });
 
   it("asks the player to review the concepts before writing anything", async () => {
@@ -194,6 +199,7 @@ describe("/create — build", () => {
     expect(screen.getByTestId("step-analyzing").dataset.status).toBe("done");
     expect(screen.getByTestId("step-reviewing").dataset.status).toBe("active");
     expect(route.calls.map((c) => c.path)).toEqual([stepPath("analyze-material")]);
+    expect(route.calls[0].body).not.toHaveProperty("genre");
     expect((route.calls[0].body as { material: string }).material).toBe(
       "[Part 1] Vectors\nA vector has direction and size.\n\n[Part 2] Span\nThe span is every linear combination."
     );
@@ -214,6 +220,8 @@ describe("/create — build", () => {
       stepPath("plan-campaign"),
       stepPath("generate-story"),
     ]);
+    // new requests never carry a genre (every story is Halloween, chosen by the backend)
+    expect((route.calls[1].body as { options: object }).options).not.toHaveProperty("genre");
     const id = (push.mock.calls[0][0] as string).replace("/play/", "");
     const saved = await loadProject(id);
     expect(saved?.source).toEqual({ file_name: "notes.txt", file_type: "text" });
@@ -317,7 +325,6 @@ describe("/create — returning after a story was built", () => {
     );
     const view = render(page("visible"));
     await uploadMaterial(NOTES);
-    chooseGenre("fantasy");
     await act(async () => {
       fireEvent.click(screen.getByTestId("build-button"));
     });
@@ -334,7 +341,6 @@ describe("/create — returning after a story was built", () => {
     expect(screen.queryByTestId("generation-screen")).toBeNull();
     expect(screen.getByTestId("material-dropzone")).toBeTruthy();
     expect(screen.getByTestId("build-button")).toBeDisabled();
-    expect(screen.getByTestId("genre-fantasy").querySelector("input")).not.toBeChecked();
   });
 
   it("keeps an unfinished form when the player leaves before building", async () => {
@@ -393,8 +399,6 @@ describe("/create — phone and desktop are the same page", () => {
 
     await uploadMaterial(NOTES);
     hints.push(screen.getByTestId("submit-hint").textContent);
-    chooseGenre("fantasy");
-    hints.push(screen.getByTestId("submit-hint").textContent);
     const readyEnabled = (screen.getByTestId("build-button") as HTMLButtonElement).disabled === false;
     const readyIds = testIds(view.container);
 
@@ -430,7 +434,6 @@ describe("/create — phone and desktop are the same page", () => {
     expect(button).toBeDisabled();
     expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByTestId("submit-hint").textContent).toBe("Upload a material file to begin.");
-    chooseGenre("fantasy"); // a world alone does not unlock the build
     expect(button).toBeDisabled();
   });
 
@@ -438,7 +441,6 @@ describe("/create — phone and desktop are the same page", () => {
     setViewport(width);
     render(<CreatePage />);
     await uploadMaterial(NOTES);
-    chooseGenre("science_fiction");
     fireEvent.click(screen.getByTestId("advanced-toggle"));
     fireEvent.change(screen.getByLabelText("Instructions for the storyteller"), {
       target: { value: "focus on dot product" },
@@ -449,7 +451,6 @@ describe("/create — phone and desktop are the same page", () => {
     fireEvent.click(back);
 
     expect(screen.getByTestId("document-name").textContent).toBe("notes.txt");
-    expect(screen.getByTestId("genre-science_fiction").querySelector("input")).toBeChecked();
     expect((screen.getByLabelText("Instructions for the storyteller") as HTMLTextAreaElement).value).toBe(
       "focus on dot product"
     );

@@ -27,7 +27,7 @@ from app.ai.campaign_planner_engine import (
     build_campaign_blueprint,
     js_replace_first,
 )
-from app.ai.campaign_templates import CAST_IDS, GENRE_TEMPLATES
+from app.ai.campaign_templates import CAST_IDS, HALLOWEEN_TEMPLATE, THEME_BRIEF
 from app.ai.contracts.campaign import CampaignBlueprint
 from app.ai.contracts.material import MaterialBlueprint
 from app.ai.contracts.requests import CampaignPlannerOptions, PlanCampaignRequest
@@ -37,7 +37,9 @@ from app.ai.validation.campaign import validate_campaign
 from app.ai.validation.planner import validate_planned_campaign
 from app.ai.zod_compat import zod_flatten
 
-GENRES = [
+# Values a saved project's `CampaignBlueprint.genre` may hold: the legacy ones plus "halloween",
+# the only one the planner produces now.
+LEGACY_GENRES = [
     "fantasy",
     "modern",
     "science_fiction",
@@ -46,6 +48,15 @@ GENRES = [
     "survival",
     "horror",
     "custom",
+]
+STORED_GENRES = ["halloween", *LEGACY_GENRES]
+OLD_GENRE_LABELS = [
+    "ancient realms, fading magic",
+    "non-fiction / modern day",
+    "research stations, future technology",
+    "atmospheric horror",
+    "a genre chosen by the player",
+    "Genre:",
 ]
 
 
@@ -79,7 +90,7 @@ def material(
 
 
 def options(**raw: Any) -> CampaignPlannerOptions:
-    return CampaignPlannerOptions.model_validate({"genre": "fantasy", **raw})
+    return CampaignPlannerOptions.model_validate(raw)
 
 
 M1 = material("m1", [("c1", [])])
@@ -107,7 +118,7 @@ def order(result: EngineSuccess) -> list[str]:
 
 
 def valid_request(**overrides: Any) -> dict[str, Any]:
-    base = {"materials": [M1.dump()], "options": {"genre": "fantasy"}}
+    base = {"materials": [M1.dump()], "options": {}}
     return {**base, **overrides}
 
 
@@ -120,14 +131,13 @@ def request_errors(payload: Any) -> dict[str, Any]:
 def test_request_accepts_single_and_multi_material() -> None:
     assert PlanCampaignRequest.model_validate(valid_request())
     two = PlanCampaignRequest.model_validate(
-        valid_request(materials=[M1.dump(), M2.dump()], options={"genre": "horror"})
+        valid_request(materials=[M1.dump(), M2.dump()], options={"tone": "eerie"})
     )
     assert len(two.materials) == 2
 
 
 def test_options_accept_every_optional_field_with_camel_case_wire_names() -> None:
     parsed = options(
-        genre="science_fiction",
         tone="mysterious",
         setting="orbital station",
         customInstructions="More puzzles",
@@ -137,7 +147,6 @@ def test_options_accept_every_optional_field_with_camel_case_wire_names() -> Non
     assert parsed.custom_instructions == "More puzzles"
     assert parsed.campaign_id == "campaign_042"
     assert parsed.dump() == {
-        "genre": "science_fiction",
         "tone": "mysterious",
         "setting": "orbital station",
         "customInstructions": "More puzzles",
@@ -146,25 +155,28 @@ def test_options_accept_every_optional_field_with_camel_case_wire_names() -> Non
     }
 
 
-@pytest.mark.parametrize("genre", GENRES)
-def test_every_genre_is_accepted(genre: str) -> None:
+def test_options_need_no_genre() -> None:
+    assert options().genre is None
+    assert PlanCampaignRequest.model_validate({"materials": [M1.dump()], "options": {}})
+
+
+@pytest.mark.parametrize("genre", LEGACY_GENRES)
+def test_legacy_genre_in_options_is_accepted_for_old_clients(genre: str) -> None:
     assert options(genre=genre).genre == genre
+    assert PlanCampaignRequest.model_validate(valid_request(options={"genre": genre}))
 
 
 def test_request_rejections_and_messages_match_zod() -> None:
-    assert request_errors({"options": {"genre": "fantasy"}}) == {"materials": ["Required"]}
+    assert request_errors({"options": {}}) == {"materials": ["Required"]}
     assert request_errors(valid_request(materials=[])) == {
         "materials": ["at least one material is required"]
     }
     assert request_errors({"materials": [M1.dump()]}) == {"options": ["Required"]}
-    assert request_errors(valid_request(options={"genre": "romance"})) == {
-        "options": [
-            "Invalid enum value. Expected 'fantasy' | 'modern' | 'science_fiction' | 'mystery' | "
-            "'historical' | 'survival' | 'horror' | 'custom', received 'romance'"
-        ]
+    assert request_errors({"materials": [M1.dump()]}) == {"options": ["Required"]}
+    assert request_errors(valid_request(options={"tone": 123})) == {
+        "options": ["Expected string, received number"]
     }
-    assert request_errors(valid_request(options={"tone": "dark"})) == {"options": ["Required"]}
-    assert request_errors(valid_request(options={"genre": "fantasy", "tone": 123})) == {
+    assert request_errors(valid_request(options={"genre": 5})) == {
         "options": ["Expected string, received number"]
     }
     assert request_errors(valid_request(materials=[{**M1.dump(), "material_id": ""}])) == {
@@ -176,14 +188,14 @@ def test_request_rejections_and_messages_match_zod() -> None:
 
 
 def test_request_rejects_null_for_optional_options() -> None:
-    assert request_errors(valid_request(options={"genre": "fantasy", "tone": None}))
+    assert request_errors(valid_request(options={"tone": None}))
 
 
 def test_request_strips_unknown_keys_and_keeps_material_extras() -> None:
     parsed = PlanCampaignRequest.model_validate(
-        valid_request(extra=1, options={"genre": "fantasy", "bogus": True})
+        valid_request(extra=1, options={"tone": "calm", "bogus": True})
     )
-    assert parsed.options.dump() == {"genre": "fantasy"}
+    assert parsed.options.dump() == {"tone": "calm"}
 
 
 def campaign_dict(**overrides: Any) -> dict[str, Any]:
@@ -206,8 +218,8 @@ def test_blueprint_accepts_engine_output_and_round_trips_without_nulls() -> None
     )
 
 
-@pytest.mark.parametrize("genre", GENRES)
-def test_blueprint_accepts_every_genre(genre: str) -> None:
+@pytest.mark.parametrize("genre", STORED_GENRES)
+def test_blueprint_accepts_every_stored_genre(genre: str) -> None:
     CampaignBlueprint.model_validate(campaign_dict(genre=genre))
 
 
@@ -460,13 +472,37 @@ def test_empty_option_strings_are_kept_like_the_typescript_nullish_check() -> No
     assert plan([M1], tone="").blueprint["tone"] == ""
 
 
-@pytest.mark.parametrize("genre", GENRES)
-def test_every_genre_builds_a_schema_valid_campaign(genre: str) -> None:
-    result = plan([M1, M2], genre=genre)
+def test_planner_builds_a_schema_valid_halloween_campaign() -> None:
+    result = plan([M1, M2])
     parsed = CampaignBlueprint.model_validate(result.blueprint)
-    assert parsed.genre == genre
-    assert parsed.tone == GENRE_TEMPLATES[genre].tone
+    assert parsed.genre == "halloween"
+    assert parsed.tone == HALLOWEEN_TEMPLATE.tone == "spooky-playful"
+    assert parsed.setting == HALLOWEEN_TEMPLATE.setting
     assert [c.character_id for c in parsed.characters] == list(CAST_IDS)
+    assert [c.name for c in parsed.characters] == ["Eldric", "Mira", "Hazel", "Varr", "Nyx"]
+    assert [c.role for c in parsed.characters] == [
+        "Keeper of the Beacon",
+        "Apprentice Cartographer",
+        "Witch of the Ember Marsh",
+        "Warden of the Outer Gate",
+        "The Hollow Voice",
+    ]
+    assert "{topic}" in HALLOWEEN_TEMPLATE.main_conflict_template
+    assert any("accuracy" in rule for rule in parsed.world_rules)
+
+
+@pytest.mark.parametrize("legacy", ["fantasy", "horror", "custom", "romance"])
+def test_legacy_genre_option_is_ignored_and_output_is_identical(legacy: str) -> None:
+    baseline = plan([M1, M2]).blueprint
+    assert plan([M1, M2], genre=legacy).blueprint == baseline
+    assert baseline["genre"] == "halloween"
+
+
+def test_player_tone_and_setting_still_override_the_template() -> None:
+    blueprint = plan([M1], tone="cozy", setting="a library", genre="fantasy").blueprint
+    assert blueprint["genre"] == "halloween"
+    assert blueprint["tone"] == "cozy"
+    assert blueprint["setting"] == "a library"
 
 
 def test_title_premise_and_conflict_text() -> None:
@@ -477,7 +513,7 @@ def test_title_premise_and_conflict_text() -> None:
         "The campaign's central problem can only be resolved by mastering Title of m2."
     )
     assert blueprint["story_sequence"][0]["main_conflict"] == (
-        "The central ward is failing, and only knowledge of Title of m1 can restore it."
+        "The jack-o'-lanterns are going dark, and only knowledge of Title of m1 can relight them."
     )
 
 
@@ -494,7 +530,7 @@ def test_js_replace_first_follows_javascript_replacement_patterns() -> None:
 def test_dollar_signs_in_a_title_behave_like_the_nextjs_route() -> None:
     titled = material("m1", [("c1", [])]).model_copy(update={"title": "Cost $$ x"})
     story = plan([titled]).blueprint["story_sequence"][0]
-    assert story["main_conflict"].endswith("knowledge of Cost $ x can restore it.")
+    assert story["main_conflict"].endswith("knowledge of Cost $ x can relight them.")
 
 
 # --- planner validator (planner-validator.test.ts) --------------------------------------------
@@ -823,8 +859,11 @@ def test_prompt_matches_the_typescript_text_exactly() -> None:
     skeleton = plan([M1]).blueprint
     assert build_campaign_prompt(skeleton, request) == "\n".join(
         [
-            "Design the world for an interactive learning story. "
-            "Genre: fantasy (ancient realms, fading magic).",
+            "Design the world for an interactive learning story.",
+            f"Theme (required): {THEME_BRIEF} Choose the world yourself, a fantasy realm or an "
+            "ordinary place, to fit the material and the player's wishes. Use Halloween imagery "
+            "in the title, premise, setting, tone, main_conflict, world_rules and every story "
+            "title.",
             "Write every field in English.",
             "Stories (one per learning material, in this order):",
             "[",
@@ -865,22 +904,37 @@ def test_prompt_matches_the_typescript_text_exactly() -> None:
     )
 
 
+@pytest.mark.parametrize("legacy", [None, "fantasy", "science_fiction", "horror", "custom"])
+def test_prompt_demands_halloween_and_never_names_an_old_genre(legacy: str | None) -> None:
+    raw = {} if legacy is None else {"genre": legacy}
+    request = PlanCampaignRequest.model_validate(valid_request(options=raw))
+    prompt = build_campaign_prompt(plan([M1], **raw).blueprint, request)
+    assert "Halloween" in prompt
+    assert "jack-o'-lanterns" in prompt
+    assert "no gore" in prompt
+    assert "fantasy realm or an ordinary place" in prompt
+    assert "Keep names original (no existing franchises)" in prompt
+    for label in OLD_GENRE_LABELS:
+        assert label not in prompt
+    assert legacy is None or f"genre: {legacy}" not in prompt.lower()
+
+
 def test_prompt_uses_language_and_custom_instructions() -> None:
     request = PlanCampaignRequest.model_validate(
         valid_request(
             materials=[M1.dump()],
-            options={"genre": "modern", "language": "id", "customInstructions": "more puzzles"},
+            options={"language": "id", "customInstructions": "more puzzles"},
         )
     )
-    prompt = build_campaign_prompt(plan([M1], genre="modern").blueprint, request)
-    assert "Genre: non-fiction / modern day (the real world, today)." in prompt
+    prompt = build_campaign_prompt(plan([M1]).blueprint, request)
+    assert "Halloween" in prompt
     assert "Write every field in Indonesian." in prompt
     assert "Player's wishes (follow them unless unsafe): more puzzles" in prompt
 
 
 def test_prompt_skips_empty_custom_instructions_and_treats_other_languages_as_english() -> None:
     request = PlanCampaignRequest.model_validate(
-        valid_request(options={"genre": "fantasy", "language": "fr", "customInstructions": ""})
+        valid_request(options={"language": "fr", "customInstructions": ""})
     )
     prompt = build_campaign_prompt(plan([M1]).blueprint, request)
     assert "Player's wishes" not in prompt

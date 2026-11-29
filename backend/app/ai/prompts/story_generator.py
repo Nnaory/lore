@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from app.ai.campaign_templates import THEME_BRIEF
 from app.ai.chunking import MAX_CHUNK_CHARS
 from app.ai.contracts.requests import GenerateStoryRequest
 from app.ai.zod_compat import js_trim
@@ -173,7 +174,10 @@ def build_story_prompt(request: GenerateStoryRequest, skeleton: dict[str, Any]) 
         f"Write the text for one story of an interactive learning visual novel. Write everything in {language}.",
         "",
         f'World: "{campaign.title}" — {campaign.premise} Setting: {campaign.setting}. '
-        f"Tone: {campaign.tone}. Genre: {campaign.genre}.",
+        f"Tone: {campaign.tone}.",
+        f"Theme: {THEME_BRIEF} Carry it in the atmosphere, the scene details and the "
+        "dialogue, lightly and in a student-friendly way. Puzzles, lessons and explanations stay "
+        "academically accurate and are never hidden behind the theme.",
         f"World rules: {' '.join(campaign.world_rules)}",
         f'Story: "{entry.title}". Conflict: {entry.main_conflict}',
         f"What happened before: {previous.outcome_description}" if previous is not None else "",

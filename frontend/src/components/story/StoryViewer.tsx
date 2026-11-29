@@ -34,7 +34,7 @@
 
 import { useEffect, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import type { StoryBlueprint } from "@/lib/types/story";
-import type { CampaignBlueprint, Character, Genre } from "@/lib/types/campaign";
+import type { CampaignBlueprint, Character } from "@/lib/types/campaign";
 import type { PlayerKnowledge } from "@/lib/types/game";
 import type { MaterialBlueprint } from "@/lib/types/material";
 import type { Scene, SceneContent } from "@/lib/types/scene";
@@ -93,8 +93,6 @@ type StoryViewerProps = {
   campaign?: CampaignBlueprint;
   /** Analyzed source materials used as full educational context for Q&A. */
   materials?: MaterialBlueprint[];
-  /** Campaign genre. Unused since the ASCII cast replaced the genre accessories; kept so callers compile. */
-  genre?: Genre;
   /** Called when the player completes the story and chooses "Continue Campaign". */
   onStoryComplete?: (opts?: {
     worldStateChanges?: Record<string, number>;

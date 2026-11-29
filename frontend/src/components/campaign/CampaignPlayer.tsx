@@ -137,7 +137,6 @@ export function CampaignPlayer({
       characters={campaign.characters}
       campaign={campaign}
       materials={materials}
-      genre={campaign.genre}
       onStoryComplete={onStoryComplete}
       onExit={onExitStory}
       isCampaignComplete={isCampaignComplete}

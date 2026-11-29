@@ -106,13 +106,12 @@ One flat column: x 380, width 680, full height, ink fill, 1px smoke left/right b
 1. Top row 44px: `← Back` (mono 13) · `LORE` (mono 13/700, 0.4em, gold).
 2. `NEW STORY` mono 12/700 0.24em ember (margin-top 36) → H1 36px → paragraph 15/1.5 muted, max 560.
 3. `01 MATERIAL` label row (number gold, label cream, 1px smoke rule) → dropzone 128px tall, 2px **dashed** smoke, padding 0 28: file-up icon (ember) + "Drop your document here" 17/700 + formats mono 12 muted · button "Choose a file" (cream bg, ink text, 44px). With a file: border 2px **solid gold**, file name mono 15/700, "Replace" outline button. Under it: privacy note mono 11 muted.
-4. `02 WORLD` → 3-column grid inside a 2px smoke border, cells 84px tall, separated by 2px smoke; selected cell = cream bg, ink text, 8px ember square; others transparent, 8px smoke square.
-5. `03 CHAPTERS` → five 44px squares (selected = ember fill) + `› Advanced options` (mono 12 muted).
+4. `02 CHAPTERS` → five 44px squares (selected = ember fill) + `› Advanced options` (mono 12 muted).
 6. Action bar pinned bottom, 80px, 1px smoke top border: status (mono 12) · `Build the world →` (48px; disabled = smoke bg + muted text; enabled = ember bg + ink text).
 
 ### 4.6 Preparation — phone (390 × 844)
 
-Header 56 (back icon + LORE). Padding 20. Same sections stacked; world options become 54px rows; chapters a 5-column grid; dropzone stacks (icon + text, full-width button). Sticky bottom bar: status line + 52px full-width CTA.
+Header 56 (back icon + LORE). Padding 20. Same sections stacked; chapters a 5-column grid; dropzone stacks (icon + text, full-width button). Sticky bottom bar: status line + 52px full-width CTA.
 
 ### 4.7 Home — three candidate inputs (pick one, delete the others)
 

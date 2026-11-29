@@ -32,16 +32,33 @@ def test_fixture_validates(payload: dict[str, Any]) -> None:
     assert project.id == "p_lk2j_ab12cd"
 
 
-@pytest.mark.parametrize("key", ["title", "genre"])
 @pytest.mark.parametrize("bad", ["missing", "", 5])
-def test_campaign_title_and_genre_are_required_strings(
-    payload: dict[str, Any], key: str, bad: object
-) -> None:
+def test_campaign_title_is_a_required_string(payload: dict[str, Any], bad: object) -> None:
     if bad == "missing":
-        del payload["campaign"][key]
+        del payload["campaign"]["title"]
     else:
-        payload["campaign"][key] = bad
-    with pytest.raises(ValidationError, match=f"campaign.{key}"):
+        payload["campaign"]["title"] = bad
+    with pytest.raises(ValidationError, match="campaign.title"):
+        ProjectCreate.model_validate(payload)
+
+
+@pytest.mark.parametrize("genre", ["fantasy", "halloween", "some-future-value"])
+def test_campaign_genre_accepts_old_and_new_values(payload: dict[str, Any], genre: str) -> None:
+    payload["campaign"]["genre"] = genre
+    assert ProjectCreate.model_validate(payload).campaign["genre"] == genre
+
+
+def test_campaign_genre_may_be_missing(payload: dict[str, Any]) -> None:
+    del payload["campaign"]["genre"]
+    assert "genre" not in ProjectCreate.model_validate(payload).campaign
+
+
+@pytest.mark.parametrize("bad", ["", 5])
+def test_campaign_genre_when_present_must_be_a_non_empty_string(
+    payload: dict[str, Any], bad: object
+) -> None:
+    payload["campaign"]["genre"] = bad
+    with pytest.raises(ValidationError, match="campaign.genre"):
         ProjectCreate.model_validate(payload)
 
 

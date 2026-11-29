@@ -118,9 +118,9 @@ def test_analyze_then_plan_then_two_stories_with_continuity(
     assert len(materials) == 2
 
     # 2. Layer 2 takes both blueprints as they came back.
-    campaign = ok_data(
-        client.post(PLAN, json={"materials": [first, second], "options": {"genre": "fantasy"}})
-    )["blueprint"]
+    campaign = ok_data(client.post(PLAN, json={"materials": [first, second], "options": {}}))[
+        "blueprint"
+    ]
     sequence = campaign["story_sequence"]
     assert len(sequence) == 2
     assert {e["material_id"] for e in sequence} == set(materials)

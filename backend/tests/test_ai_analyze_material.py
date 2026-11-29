@@ -100,7 +100,10 @@ def test_gemini_call_carries_prompt_key_header_and_settings(
     )
     prompt = body["contents"][0]["parts"][0]["text"]
     assert REQUEST["material"] in prompt
-    assert "Genre hint: fantasy" in prompt
+    # The fixture still carries the legacy `genre`; it is accepted and must not reach the prompt.
+    assert REQUEST["genre"] == "fantasy"
+    assert "Genre" not in prompt
+    assert "Halloween" not in prompt
     assert body["generationConfig"]["maxOutputTokens"] == 6000
     assert body["generationConfig"]["temperature"] == 0.2
 
@@ -127,6 +130,43 @@ def test_concepts_over_the_story_length_limit_are_cut(monkeypatch: pytest.Monkey
     concepts = call(app).json()["data"]["blueprint"]["concepts"]
     assert len(concepts) == 3
     assert [c["concept_id"][-2:] for c in concepts] == ["01", "02", "03"]
+
+
+def _concepts_output(count: int) -> dict[str, Any]:
+    return {
+        **GEMINI_OUTPUT,
+        "concepts": [
+            {**GEMINI_OUTPUT["concepts"][0], "concept_id": f"c{i}", "prerequisites": []}
+            for i in range(count)
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    ("returned", "expected"),
+    [(6, 2), (2, 2), (1, 1)],
+)
+def test_chapters_in_context_cap_the_concepts(
+    monkeypatch: pytest.MonkeyPatch, returned: int, expected: int
+) -> None:
+    output = _concepts_output(returned)
+    app, gemini, *_ = build_app(monkeypatch, lambda _r: gemini_reply(output))
+    body = {"material": "x" * 20, "context": {"chapters": 2, "story_length": "short"}}
+    concepts = call(app, body).json()["data"]["blueprint"]["concepts"]
+    assert len(concepts) == expected
+    system = gemini.sent_json()["systemInstruction"]["parts"][0]["text"]
+    assert "- Extract at most 2 concepts:" in system
+    # The context JSON reaches the prompt as sent, `chapters` included.
+    assert '"chapters": 2' in gemini.sent_json()["contents"][0]["parts"][0]["text"]
+
+
+def test_invalid_chapters_fall_back_to_story_length_in_the_endpoint(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app, gemini, *_ = build_app(monkeypatch, ok_handler)
+    call(app, {"material": "x" * 20, "context": {"chapters": 9, "story_length": "medium"}})
+    system = gemini.sent_json()["systemInstruction"]["parts"][0]["text"]
+    assert "- Extract at most 5 concepts:" in system
 
 
 # --- INVALID_REQUEST (400 / 413) --------------------------------------------------------------

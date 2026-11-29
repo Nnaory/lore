@@ -52,10 +52,21 @@ describe("CampaignBlueprintSchema", () => {
       "survival",
       "horror",
       "custom",
+      "halloween",
     ] as const;
     for (const genre of genres) {
       const result = CampaignBlueprintSchema.safeParse({ ...dummyCampaign, genre });
       expect(result.success, `genre "${genre}" should be accepted`).toBe(true);
+    }
+  });
+
+  it("accepts a new campaign with genre halloween", () => {
+    expect(CampaignBlueprintSchema.safeParse({ ...dummyCampaign, genre: "halloween" }).success).toBe(true);
+  });
+
+  it("still accepts campaigns saved before the genre picker was removed", () => {
+    for (const genre of ["fantasy", "modern", "science_fiction"] as const) {
+      expect(CampaignBlueprintSchema.safeParse({ ...dummyCampaign, genre }).success, genre).toBe(true);
     }
   });
 });

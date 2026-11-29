@@ -4,11 +4,11 @@
     "blueprint": {
       "campaign_id": "campaign_001",
       "title": "Signal Drift",
-      "genre": "science_fiction",
+      "genre": "halloween",
       "tone": "wondrous",
       "premise": "A research station loses its heading, and two chapters of vector maths bring it back.",
       "main_conflict": "The campaign's central problem can only be resolved by mastering Dot product.",
-      "setting": "a research frontier where theory decides survival",
+      "setting": "a town on Halloween night where the veil between worlds grows thin",
       "characters": [
         {
           "character_id": "eldric",
@@ -82,7 +82,7 @@
         }
       ],
       "world_rules": [
-        "Technology follows the material's principles exactly; sloppy thinking has visible consequences.",
+        "The world follows consistent, learnable principles; understanding them is the only reliable path forward.",
         "Academic accuracy is never sacrificed for narrative flair."
       ],
       "story_sequence": [
@@ -91,7 +91,7 @@
           "material_id": "material_1xfqqww",
           "title": "Reading the Drift",
           "purpose": "Measure and add vectors.",
-          "main_conflict": "The station's core process is failing; only Vectors can stabilize it.",
+          "main_conflict": "The jack-o'-lanterns are going dark, and only knowledge of Vectors can relight them.",
           "required_knowledge": [],
           "outcomes": [
             {
@@ -108,7 +108,7 @@
           "material_id": "material_2abcdef",
           "title": "Locking the Beam",
           "purpose": "Use the dot product to align the beam.",
-          "main_conflict": "The station's core process is failing; only Dot product can stabilize it.",
+          "main_conflict": "The jack-o'-lanterns are going dark, and only knowledge of Dot product can relight them.",
           "required_knowledge": [
             "concept_1xfqqww_01"
           ],

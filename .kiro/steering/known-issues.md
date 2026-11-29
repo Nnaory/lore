@@ -16,7 +16,7 @@ Sudah diverifikasi (per 19 Nov 2026):
 - `--color-success` (#6fcf97) dari DESIGN.md tidak ada di `globals.css`. Warnanya di-hardcode di beberapa komponen.
 - Jawaban salah yang sama bisa disubmit ulang dan memotong HP lagi. Label "Submitting…" tidak pernah tampil.
 - Komentar header `dummy-campaign.ts` sudah basi. Test id masih memakai prefix lama `sidebar-`.
-- GenrePicker hanya menawarkan fantasy, modern ("Non-fiction") dan science_fiction, padahal tipe `Genre` punya 8 nilai.
+- Pilihan genre dihapus (semua dunia bertema Halloween). Tipe `Genre` masih memuat nilai lama untuk project tersimpan dan `halloween` untuk campaign baru; kolom `projects.genre` tetap ada. Demo `/game` ("The Last Beacon") masih bernarasi fantasi non-Halloween dan bergenre `fantasy`.
 
 ## Fitur animasi Remotion (R14): sisa risiko dan keterbatasan
 Sumber: `.kiro/specs/ai-remotion-animation/` dan `docs/infra/12-remotion-animation.md` (bagian "Keamanan dan sisa risiko", "Langkah manual admin"). Flag_Api `false` dan Flag_Web `off`: tidak ada yang berubah di production sampai operator menyelesaikan daftar di bawah.

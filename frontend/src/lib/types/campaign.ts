@@ -5,6 +5,10 @@
  * Defines the overarching narrative arc connecting all stories.
  */
 
+/**
+ * Campaign genre. New campaigns are always "halloween" (the backend decides). The older
+ * values stay valid so projects saved before the genre picker was removed still load.
+ */
 export type Genre =
   | "fantasy"
   | "modern"
@@ -13,7 +17,8 @@ export type Genre =
   | "historical"
   | "survival"
   | "horror"
-  | "custom";
+  | "custom"
+  | "halloween";
 
 /** A named character within the campaign world. */
 export type Character = {

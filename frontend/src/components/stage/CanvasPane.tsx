@@ -28,9 +28,11 @@
  * `PuzzleChoices` and `PuzzleActions` itself.
  *
  * Voice council: when the caller passes `voices` (who "says" each answer, see
- * `lib/story/voice-council.ts`), a puzzle with no picture or animation (desktop) draws its answers
- * as `VoiceCouncil` inside the frame instead of the question-only canvas; with a picture the canvas
- * stays and the answer buttons name their speakers. Selecting a voice is selecting an answer.
+ * `lib/story/voice-council.ts`), a puzzle on desktop draws its answers as `VoiceCouncil` inside the
+ * frame. With no picture the council fills the frame; with a picture (`kind: "puzzle"`) the picture
+ * keeps the left 400 px and the voices sit beside it on the right, one row each from top to bottom.
+ * A puzzle with an AI animation keeps the animation and the answer buttons name their speakers.
+ * Selecting a voice is selecting an answer.
  *
  * Right and wrong come only from `usePuzzleInteraction` (which calls
  * `validateMultipleChoice`). The interaction is passed in, so state can be
@@ -132,10 +134,12 @@ export function CanvasPane({
   const named = canvasLabel(label);
   const status = puzzle ? (puzzle.interaction.isCorrect ? "resumed" : "paused") : "playing";
   const showControls = puzzle !== undefined && layout === "desktop";
-  // A puzzle with no picture or animation (the canvas would only repeat the question) gets the
-  // voice council in its place; with a picture the canvas stays and the answers name their speakers.
-  const council =
-    showControls && puzzle && scene.kind === "decision" && (puzzle.voices?.length ?? 0) >= 2 ? puzzle : null;
+  // A puzzle with no picture (the canvas would only repeat the question) gets the voice council in
+  // its place. A puzzle with a picture keeps it in the top part of the frame and the council goes
+  // below it (`split`). A puzzle with an AI animation keeps the animation and the named buttons.
+  const councilReady = showControls && puzzle !== undefined && (puzzle.voices?.length ?? 0) >= 2;
+  const council = councilReady && (scene.kind === "decision" || scene.kind === "puzzle") ? puzzle : null;
+  const split = council !== null && scene.kind === "puzzle";
   const keyframes =
     shownAnimation !== null
       ? pauseKeyframes(shownAnimation.duration_in_frames, shownAnimation.pause_at_frame)
@@ -150,7 +154,7 @@ export function CanvasPane({
         footerless={council !== null}
         footer={<PlayerBar progress={playback.progress} keyframes={keyframes} time={playback.time} onPlay={onPlay} />}
       >
-        {council ? (
+        {council && !split ? (
           <VoiceCouncil
             question={council.puzzle.question}
             voices={council.voices ?? []}
@@ -160,8 +164,11 @@ export function CanvasPane({
             onSelect={council.interaction.select}
           />
         ) : (
-          <div className="absolute inset-0 flex min-h-0 flex-col">
-            <div className="min-h-0 flex-1 px-1 py-1" style={{ containerType: "size" }}>
+          <div className="absolute inset-0 flex min-h-0 flex-row">
+            <div
+              className={`min-h-0 min-w-0 px-1 py-1 ${split ? "flex w-[400px] shrink-0 items-center" : "flex-1"}`}
+              style={{ containerType: "size" }}
+            >
               <StageCanvas
                 scene={scene}
                 sceneKey={sceneKey}
@@ -172,6 +179,19 @@ export function CanvasPane({
                 bare
               />
             </div>
+            {split && council && (
+              <div className="relative min-h-0 min-w-0 flex-1 border-l border-smoke">
+                <VoiceCouncil
+                  compact
+                  question={council.puzzle.question}
+                  voices={council.voices ?? []}
+                  language={council.language ?? "en"}
+                  selectedChoiceId={council.interaction.selectedChoiceId}
+                  locked={council.interaction.isCorrect}
+                  onSelect={council.interaction.select}
+                />
+              </div>
+            )}
           </div>
         )}
       </CanvasFrame>

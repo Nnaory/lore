@@ -6,7 +6,8 @@ into a candidate campaign where one material is exactly one story, stories are o
 cross-material concept prerequisites (stable topological sort, ties by input order), and IDs are
 `story_01`, `outcome_story_01_success`, and the fixed Kit cast ids (`eldric`, `mira`, ...).
 Gemini only rewrites the creative text on top (see `app.ai.campaign_planner`). Same input gives
-the same output; inputs are never changed.
+the same output; inputs are never changed. The world template is always Halloween (the old
+per-genre templates are gone); `options.genre` from older clients is ignored.
 
 The blueprint is returned as a plain dict, not a validated model: like the TypeScript engine it
 may still hold a value the schema rejects (for example `tone: ""` from the options), and the
@@ -19,7 +20,7 @@ import heapq
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.ai.campaign_templates import BASE_EXPRESSIONS, GENRE_TEMPLATES
+from app.ai.campaign_templates import BASE_EXPRESSIONS, HALLOWEEN_TEMPLATE, THEME_ID
 from app.ai.contracts.material import MaterialBlueprint
 from app.ai.contracts.requests import CampaignPlannerOptions
 from app.ai.validation import validation_error
@@ -195,9 +196,9 @@ def build_campaign_blueprint(
             {"edges": summary},
         )
 
-    # 6. Campaign-level framing
-    genre = options.genre
-    template = GENRE_TEMPLATES[genre]
+    # 6. Campaign-level framing. The world is always the Halloween template; `options.genre`
+    # from older clients is ignored. Player-given tone and setting still win.
+    template = HALLOWEEN_TEMPLATE
     campaign_id = options.campaign_id if options.campaign_id is not None else "campaign_001"
     tone = options.tone if options.tone is not None else template.tone
     setting = options.setting if options.setting is not None else template.setting
@@ -266,7 +267,7 @@ def build_campaign_blueprint(
         "campaign_id": campaign_id,
         "title": f"{template.characters[0].name}'s Campaign: "
         f"{domain_titles[0] if domain_titles else 'Learning Journey'}",
-        "genre": genre,
+        "genre": THEME_ID,
         "tone": tone,
         "premise": premise,
         "main_conflict": main_conflict,

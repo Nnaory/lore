@@ -1,76 +1,41 @@
 /**
  * chapter-choices.test.ts - property test for the five CHAPTERS boxes.
  *
- * Why: the Prep screen draws boxes 1..5 but StoryLength only has short/medium,
- * so the mapping must stay a strict round trip and never select two boxes.
- * The design says `null` for unsupported counts; the code follows the repo's
- * result-union convention, so "null" is `{ ok: false, reason }`.
+ * Why: every box 1..5 is selectable and the chosen number is the chapter count,
+ * so exactly one box is selected and all are enabled. Invalid input is reported
+ * as `{ ok: false, reason }` (repo result-union convention), never thrown.
  */
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { chapterSquares, lengthForChapters } from "@/lib/prep/chapter-choices";
-import type { StoryLength } from "@/lib/setup/create-form";
+import { chapterSquares } from "@/lib/prep/chapter-choices";
 
 const RUNS = { numRuns: 100 };
-const lengthArb = fc.constantFrom<StoryLength>("short", "medium");
+const chaptersArb = fc.constantFrom(1, 2, 3, 4, 5);
 
-describe("Feature: ui-redesign, Property 16: Kotak CHAPTERS tepat satu terpilih dan bolak-balik dengan panjang cerita", () => {
-  // **Validates: Requirements 9.6**
-  it("returns 5 boxes numbered 1..5 with exactly one selected, and it is enabled", () => {
+describe("CHAPTERS boxes", () => {
+  it("returns 5 enabled boxes numbered 1..5 with exactly the chosen one selected", () => {
     fc.assert(
-      fc.property(lengthArb, (length) => {
-        const r = chapterSquares(length);
+      fc.property(chaptersArb, (chapters) => {
+        const r = chapterSquares(chapters);
         expect(r.ok).toBe(true);
         if (!r.ok) return;
         expect(r.squares.map((s) => s.n)).toEqual([1, 2, 3, 4, 5]);
+        expect(r.squares.every((s) => s.enabled)).toBe(true);
         const selected = r.squares.filter((s) => s.selected);
-        expect(selected).toHaveLength(1);
-        expect(selected[0].enabled).toBe(true);
+        expect(selected.map((s) => s.n)).toEqual([chapters]);
       }),
       RUNS,
     );
   });
 
-  it("round-trips: lengthForChapters(selected.n) returns the original length", () => {
+  it("returns ok:false for anything but an integer 1..5", () => {
     fc.assert(
-      fc.property(lengthArb, (length) => {
-        const r = chapterSquares(length);
-        if (!r.ok) throw new Error("chapterSquares failed");
-        const selected = r.squares.find((s) => s.selected)!;
-        expect(lengthForChapters(selected.n)).toEqual({ ok: true, length });
+      fc.property(fc.oneof(fc.integer(), fc.double(), fc.constantFrom(0, 6, -1, 2.5)), (n) => {
+        fc.pre(!(Number.isInteger(n) && n >= 1 && n <= 5));
+        expect(chapterSquares(n)).toEqual({ ok: false, reason: "invalid_chapters" });
       }),
       RUNS,
     );
-  });
-
-  it("rejects every n that is not 3 or 5", () => {
-    fc.assert(
-      fc.property(
-        fc.oneof(fc.integer(), fc.double({ noNaN: false }), fc.constantFrom(1, 2, 4, 0, -1)),
-        (n) => {
-          fc.pre(n !== 3 && n !== 5);
-          expect(lengthForChapters(n)).toEqual({
-            ok: false,
-            reason: "unsupported_chapter_count",
-          });
-        },
-      ),
-      RUNS,
-    );
-  });
-
-  it("enables only boxes 3 and 5", () => {
-    fc.assert(
-      fc.property(lengthArb, (length) => {
-        const r = chapterSquares(length);
-        if (!r.ok) throw new Error("chapterSquares failed");
-        expect(r.squares.filter((s) => s.enabled).map((s) => s.n)).toEqual([3, 5]);
-      }),
-      RUNS,
-    );
-  });
-
-  it("returns ok:false instead of throwing for an invalid length", () => {
-    expect(chapterSquares("long" as StoryLength)).toEqual({ ok: false, reason: "invalid_length" });
+    expect(chapterSquares("3" as unknown as number).ok).toBe(false);
   });
 });

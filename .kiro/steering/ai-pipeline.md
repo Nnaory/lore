@@ -29,7 +29,7 @@ Frontend tidak memuat kode server AI, key, maupun env `AI_*`. Browser memanggil 
    - `.doc` dan `.ppt` ditolak dengan kode `LEGACY_FORMAT`.
    - `buildMaterialText` menggabungkan section terpilih menjadi `[source_ref] title\ntext`. Backend hanya menerima teks ini, bukan file.
 1. **Material Intelligence** menghasilkan `MaterialBlueprint`: daftar concept (definition, principles, methods, prerequisites, misconceptions, source_evidence, dan opsional notation/examples) plus scope_limitations.
-2. **Campaign Planner** menghasilkan `CampaignBlueprint`: genre, characters dengan peta ekspresi kaomoji, world_rules, dan `story_sequence` (tiap entri punya `required_knowledge` dan outcomes).
+2. **Campaign Planner** menghasilkan `CampaignBlueprint`: `genre` (selalu `halloween` untuk campaign baru; nilai lama `fantasy`/`modern`/`science_fiction`/dll tetap valid untuk project tersimpan; pemain tidak memilih genre), characters dengan peta ekspresi kaomoji, world_rules, dan `story_sequence` (tiap entri punya `required_knowledge` dan outcomes).
 3. **Story Generator** menghasilkan `StoryBlueprint`: chapters berisi scenes, puzzles, endings, continuity_summary, knowledge_mapping.
 
 Kontrak klien ada di `frontend/src/lib/contracts/`: skema Zod (`schemas/*`), skema request (`ai-requests.ts`), `GenerationRequest` (`generation-request.ts`), pesan galat (`error-messages.ts`, `messageForCode`), dan `stableHash` (`hash.ts`). Tipe di `frontend/src/lib/types/*`. Padanan Pydantic di `backend/app/ai/contracts/*`.

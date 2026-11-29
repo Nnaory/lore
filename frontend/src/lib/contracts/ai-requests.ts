@@ -9,7 +9,7 @@
 
 import { z } from "zod";
 import { MAX_MATERIAL_CHARS, MIN_MATERIAL_CHARS } from "@/lib/ingest/limits";
-import { CampaignBlueprintSchema, GenreSchema, StorySummaryEntrySchema } from "./schemas/campaign.schema";
+import { CampaignBlueprintSchema, StorySummaryEntrySchema } from "./schemas/campaign.schema";
 import { KnowledgeStatusSchema } from "./schemas/game.schema";
 import { MaterialBlueprintSchema } from "./schemas/material.schema";
 import { StoryBlueprintSchema } from "./schemas/story.schema";
@@ -24,7 +24,6 @@ export const AnalyzeMaterialRequestSchema = z.object({
     .min(MIN_MATERIAL_CHARS, `material must be at least ${MIN_MATERIAL_CHARS} characters`)
     .max(MAX_MATERIAL_CHARS, `material must be at most ${MAX_MATERIAL_CHARS} characters`),
   context: z.record(z.unknown()).optional(),
-  genre: z.string().optional(),
 });
 
 // ---------------------------------------------------------------------------
@@ -33,7 +32,6 @@ export const AnalyzeMaterialRequestSchema = z.object({
 
 /** Campaign-level creative options supplied by the caller. */
 export const CampaignPlannerOptionsSchema = z.object({
-  genre: GenreSchema,
   /** Narrative tone. Providers may override this when omitted. */
   tone: z.string().optional(),
   /** World setting. Providers may override this when omitted. */

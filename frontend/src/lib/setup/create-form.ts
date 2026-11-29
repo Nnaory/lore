@@ -2,18 +2,27 @@
  * Create-story form state
  *
  * Pure reducer and selectors behind the /create page: the material the user
- * provided, which sections they selected, the world (genre) and advanced
- * options. No React, no I/O — testable directly.
+ * provided, which sections they selected and advanced options. There is no world
+ * (genre) choice: every story is Halloween-themed and the backend decides that.
+ * No React, no I/O — testable directly.
  */
 
-import type { Genre } from "@/lib/types/campaign";
 import type { ExtractedDocument } from "@/lib/types/document";
 import type { IngestFailure } from "@/lib/ingest/errors";
 import type { GenerationRequest } from "@/lib/contracts/generation-request";
 import { buildMaterialText } from "@/lib/ingest/material-text";
 import { MAX_MATERIAL_CHARS, MIN_MATERIAL_CHARS } from "@/lib/ingest/limits";
 
-export type StoryLength = "short" | "medium";
+/** Number of chapters (= concepts) in the story, 1..5. */
+export type ChapterCount = 1 | 2 | 3 | 4 | 5;
+
+export const DEFAULT_CHAPTERS: ChapterCount = 3;
+
+/** Narrows an unknown value to a ChapterCount (integers 1..5 only). */
+export function isChapterCount(value: unknown): value is ChapterCount {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 5;
+}
+
 export type StoryLanguage = "en" | "id";
 
 /** Longest custom instruction the form accepts. */
@@ -27,16 +36,14 @@ export type DocumentState =
 
 export type CreateFormState = {
   doc: DocumentState;
-  genre: Genre | null;
-  length: StoryLength;
+  chapters: ChapterCount;
   language: StoryLanguage;
   customInstructions: string;
 };
 
 export const initialCreateFormState: CreateFormState = {
   doc: { status: "empty" },
-  genre: null,
-  length: "short",
+  chapters: DEFAULT_CHAPTERS,
   language: "en",
   customInstructions: "",
 };
@@ -51,8 +58,7 @@ export type CreateFormAction =
   | { type: "document_cleared" }
   | { type: "section_toggled"; sectionId: string }
   | { type: "all_sections_set"; selected: boolean }
-  | { type: "genre_set"; genre: Genre }
-  | { type: "length_set"; length: StoryLength }
+  | { type: "chapters_set"; chapters: number }
   | { type: "language_set"; language: StoryLanguage }
   | { type: "instructions_set"; text: string };
 
@@ -107,11 +113,10 @@ export function createFormReducer(state: CreateFormState, action: CreateFormActi
         },
       };
 
-    case "genre_set":
-      return { ...state, genre: action.genre };
-
-    case "length_set":
-      return { ...state, length: action.length };
+    case "chapters_set":
+      // Out-of-range or non-integer values are ignored; the reducer never throws.
+      if (!isChapterCount(action.chapters)) return state;
+      return { ...state, chapters: action.chapters };
 
     case "language_set":
       return { ...state, language: action.language };
@@ -136,8 +141,7 @@ export type SubmitBlocker =
   | "reading"
   | "no_sections"
   | "too_short"
-  | "too_long"
-  | "no_genre";
+  | "too_long";
 
 /**
  * Why the form cannot be submitted yet, or null when it can.
@@ -152,7 +156,6 @@ export function selectSubmitBlocker(
   if (state.doc.selected.length === 0) return "no_sections";
   if (materialText.length < MIN_MATERIAL_CHARS) return "too_short";
   if (materialText.length > MAX_MATERIAL_CHARS) return "too_long";
-  if (state.genre === null) return "no_genre";
   return null;
 }
 
@@ -160,7 +163,7 @@ export function selectSubmitBlocker(
 export function buildWorkflowRequest(state: CreateFormState): GenerationRequest | null {
   const material = selectMaterialText(state);
   if (selectSubmitBlocker(state, material) !== null) return null;
-  if (state.doc.status !== "ready" || state.genre === null) return null;
+  if (state.doc.status !== "ready") return null;
 
   const { document } = state.doc;
   const instructions = state.customInstructions.trim() || undefined;
@@ -168,23 +171,22 @@ export function buildWorkflowRequest(state: CreateFormState): GenerationRequest 
     materials: [
       {
         material,
-        genre: state.genre,
         context: {
           source_file_name: document.file_name,
           source_file_type: document.file_type,
-          story_length: state.length,
+          chapters: state.chapters,
+          // Legacy field for older backends that only know short (3) and medium (5).
+          story_length: state.chapters <= 3 ? "short" : "medium",
           language: state.language,
         },
       },
     ],
     campaignOptions: {
-      genre: state.genre,
       language: state.language,
       customInstructions: instructions,
     },
     storyOptions: {
-      // One concept per chapter: the story length caps the concept count
-      // (short = 3, medium = 5), so it also sets the chapter count.
+      // One concept per chapter: the chosen chapter count (1..5) is the concept limit.
       conceptsPerChapter: 1,
       includeBossChapter: true,
       language: state.language,

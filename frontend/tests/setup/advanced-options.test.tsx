@@ -100,8 +100,8 @@ describe("ChaptersSection advanced toggle", () => {
   it("opens and closes AdvancedOptions with aria-expanded and a 44px toggle", () => {
     render(
       <ChaptersSection
-        length="short"
-        onLengthChange={() => {}}
+        chapters={3}
+        onChaptersChange={() => {}}
         advanced={<div data-testid="advanced-options" />}
       />,
     );

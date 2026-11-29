@@ -33,6 +33,21 @@ from tests.test_ai_contracts import blueprint, concept
         ({"story_length": 3}, 4),
         ({}, 4),
         (None, 4),
+        # `chapters` (plain int 1..5) beats `story_length`.
+        ({"chapters": 1}, 1),
+        ({"chapters": 2, "story_length": "medium"}, 2),
+        ({"chapters": 3, "story_length": "medium"}, 3),
+        ({"chapters": 4, "story_length": "short"}, 4),
+        ({"chapters": 5, "story_length": "short"}, 5),
+        ({"chapters": 2}, 2),
+        # Invalid `chapters` is ignored and the legacy mapping applies.
+        ({"chapters": True, "story_length": "short"}, 3),
+        ({"chapters": 2.0, "story_length": "medium"}, 5),
+        ({"chapters": "2", "story_length": "short"}, 3),
+        ({"chapters": 0, "story_length": "short"}, 3),
+        ({"chapters": 6, "story_length": "medium"}, 5),
+        ({"chapters": -1}, 4),
+        ({"chapters": None, "story_length": "short"}, 3),
     ],
 )
 def test_concept_limit_follows_story_length(context: dict[str, Any] | None, expected: int) -> None:
@@ -121,24 +136,24 @@ def test_system_prompt_is_the_typescript_text() -> None:
 
 
 def test_user_prompt_minimal() -> None:
-    assert build_material_analysis_prompt("  text  ", None, None) == (
+    assert build_material_analysis_prompt("  text  ", None) == (
         "Analyze the following learning material and produce a MaterialBlueprint.\n\n"
         "--- MATERIAL START ---\ntext\n--- MATERIAL END ---\n"
         "\nReturn ONLY the JSON MaterialBlueprint."
     )
 
 
-def test_user_prompt_with_context_and_genre() -> None:
-    prompt = build_material_analysis_prompt("text", {"language": "id", "n": 1.5}, "fantasy")
+def test_user_prompt_with_context() -> None:
+    prompt = build_material_analysis_prompt("text", {"language": "id", "n": 1.5})
     assert '\nContext: {\n  "language": "id",\n  "n": 1.5\n}\n' in prompt
-    assert "\nGenre hint: fantasy (use only for framing examples, not academic content)\n" in prompt
     assert prompt.endswith("\nReturn ONLY the JSON MaterialBlueprint.")
 
 
-def test_user_prompt_skips_empty_context_and_genre() -> None:
-    prompt = build_material_analysis_prompt("text", {}, "")
+def test_user_prompt_skips_empty_context_and_has_no_theme_or_genre() -> None:
+    prompt = build_material_analysis_prompt("text", {})
     assert "Context:" not in prompt
-    assert "Genre hint" not in prompt
+    assert "enre" not in prompt
+    assert "Halloween" not in prompt  # analysis needs no theme
 
 
 # --- output parser ----------------------------------------------------------------------------
