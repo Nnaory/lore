@@ -15,7 +15,7 @@ Spesifikasi lengkap: `.kiro/specs/r13-persistence-migration/`. Ringkasan arsitek
 - `http-repository.ts`: tulis ke IndexedDB dulu, lalu server. Simpan state di-debounce 1,5 detik, dikirim satu per satu per project, retry 5 s sampai 60 s, `Retry-After` untuk 429. Error server dilaporkan lewat `onSaveError`, bukan return value. `null` dari API dibuang sebelum validasi Zod.
 - `sync.ts`: sekali per page load di mode `http`; import project lokal yang belum ada di server (batch ≤ 4 MB), `PUT` state yang lebih baru; berhenti saat 429. Tidak pernah menghapus data lokal.
 - Semua fungsi async, aman untuk SSR (konstruksi tidak menyentuh IndexedDB atau `fetch`), dan tidak throw (`{ ok: false, message }`, `null`, atau `[]`).
-- localStorage hanya untuk `lore:pacing`.
+- localStorage hanya untuk `lore:pacing` dan `lore:audio` (`{music, sfx}` boolean, divalidasi Zod di `lib/audio/preferences.ts`, default dua-duanya `true`).
 
 ## Backend (`backend/app/`)
 - Tabel `projects`, `project_stories`, `project_state` (revisi Alembic `7c1d9e4a52b8`; id `text`, timestamp `bigint` milidetik, `owner_id` uuid nullable). Isi blueprint, story, state, dan material disimpan sebagai jsonb opaque; validasi penuh tetap di klien.
