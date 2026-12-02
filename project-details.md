@@ -2,7 +2,7 @@
 
 # LORE: Learn by Living the Knowledge
 
-> **Live App:** https://lore.voltatile.tech *(no login required; includes an instant demo)*  
+> **Live App:** https://lore.voltatile.tech *(no login required; instant demo included)*  
 > **Source Code:** https://github.com/Nnaory/lore *(Kiro config index: [`.kiro/README.md`](https://github.com/Nnaory/lore/blob/main/.kiro/README.md))*  
 > **Category:** Frankenstein
 
@@ -10,147 +10,158 @@
 
 ## Why Frankenstein
 
-Drop a lecture PDF into LORE, and the app stitches four unrelated stacks into one playable Halloween campaign.
+Drop a dry lecture PDF into LORE. Moments later, a Halloween visual novel wakes up on your screen, stitched together from four stacks built for separate worlds.
 
-1. **A video renderer hijacked as a live game stage.** Remotion exists to export MP4 files inside a build pipeline. We turned `@remotion/player` into the visual stage of a browser visual novel, then wired Gemini to write fresh TypeScript Remotion code (`main.ts`) on the fly for lessons and puzzles.
-2. **A zero-egress Lambda prison for AI-written code.** Running LLM-generated TypeScript in a student's browser invites crashes and injection bugs. Before an animation reaches the screen, an AWS Lambda container running Node 22 with no outbound internet runs a 7-stage check (size, AST policy, ESLint, `tsc`, esbuild, a `vm` + jsdom render pass, and token fidelity so puzzle animations don't leak the answer). FastAPI uploads passing bundles to private S3, and your browser verifies a SHA-256 hash before mounting them inside an opaque-origin sandboxed iframe.
-3. **Procedural ASCII art beside a modern animation canvas.** Deterministic ASCII generators draw the characters, haunted city gates, burning candles, Hazel's Cauldron, the Voice Council, and the animated pumpkin field, verified against 40/40 golden parity tests. Our *Black Cat Gold* kit (near-black ink, gold lines, cream text, one ember-orange accent) bans rounded corners, cards, blur, and AI images, placing stark terminal art right beside live React 19 animations.
-4. **Browser document parsing wired to a deterministic game engine.** Your browser extracts text from PDF, DOCX, PPTX, TXT, and Markdown files on your device, keeping raw binary uploads off our servers. Gemini writes haunted story beats and animation code, while a deterministic state machine enforces health points, branching wrong-answer consequences, knowledge mastery, and the Last Boss fight.
+1. **A video player hijacked as a live game stage.** Remotion ships `@remotion/player` to preview pre-built video compositions. We wired it into a visual-novel stage playing fresh TypeScript (`main.ts`) that Gemini writes on demand for lessons and puzzles.
+2. **An offline Lambda prison for AI code.** Running LLM-written TypeScript in a student's browser invites crashes and exploits. Before a frame loads, an offline Node 22 AWS Lambda runs 7 fail-closed checks, from AST safety to answer-leak detection. FastAPI saves passing bundles to private S3, and your browser checks a SHA-256 hash against the API digest before mounting them in a locked iframe.
+3. **Plain-text ASCII art beside React 19 animations.** Code draws all our art in ASCII, verified by snapshot tests against our design reference frames. Our *Black Cat Gold* kit (dark ink, gold lines, cream text, one ember-orange accent) bans rounded corners, cards, blur, and AI images.
+4. **Local file parsing wired to a deterministic game engine.** Your browser extracts text from PDF, DOCX, PPTX, TXT, and Markdown files on your machine, keeping raw binaries off our servers. Gemini writes haunted scenes and animation code, while a deterministic state machine enforces health candles, wrong-answer branches, knowledge mastery, and the Last Boss fight.
 
-Keeping three runtimes (Next.js 16 on Node 26, Python 3.12 FastAPI with LangGraph, and a Node 22 Lambda verifier) in sync took a fifth stitch: **Kiro-driven development** across Kiro IDE and Kiro CLI, backed by 3 specs, 11 steering docs, 4 hooks, 4 scoped custom agents, and 32 property-based test suites.
+Keeping three runtimes (Next.js 16 on Node 26, Python 3.12 FastAPI with LangGraph, and Node 22 Lambda) locked to one contract took a fifth stitch: **Kiro-driven development** across Kiro IDE and Kiro CLI.
 
 ## Inspiration
 
-You open a 60-page lecture deck the night before an exam. You read through the slides, but half the concepts vanish by morning. You paste the notes into an AI chat tool, and it hands back summary bullets and flat multiple-choice recall questions that put you to sleep.
+Open a 60-page lecture deck the night before an exam and half the concepts are gone by morning. Paste it into an AI chat tool, and you get dry bullet summaries plus flat recall quizzes that put you straight back to sleep.
 
-A teammate pitched the spark behind LORE: take the study files sitting on a student's laptop and turn them into a playable story where understanding a concept unlocks the path forward. In a visual novel, a wrong choice costs health inside the plot, so you care enough to understand the idea and try again.
+A teammate pitched LORE's core rule: turn the study files on your laptop into a playable story where knowing the material moves the plot forward. In a visual novel, a wrong choice burns health inside the world, so you care enough to grasp the idea and try again.
 
-Building that idea forced each Frankenstein stitch into the architecture. Plain dialogue couldn't teach vectors, plots, or formulas, so we strapped Remotion onto the stage. Static templates broke on arbitrary coursework, pushing us to let Gemini generate custom TypeScript scenes through LangGraph, which in turn forced us to build the Lambda verifier and iframe sandbox to contain untrusted code.
+Building that rule forced each stitch in order. Plain dialogue couldn't teach vectors or formulas, static templates broke on arbitrary coursework, and running untrusted LLM code in a browser demanded an offline cage.
 
-We locked all generated campaigns into one Halloween mood (*Black Cat Gold*) with no genre picker to dilute it: candles measure your health, Hazel the witch brews your campaign in a cauldron during generation, a Voice Council of story characters challenges your puzzle answers, and a Last Boss tests mastery at the end. Both the UI and the generated narrative stay rooted in haunted worlds, so each spooky detail maps to a real game mechanic.
+We locked all generated campaigns into one Halloween mood (*Black Cat Gold*) with no genre picker to dilute it. Both the UI and generated dialogue stay inside haunted worlds. Each spooky motif drives a real mechanic: candles track health, Hazel (our cauldron-brewing witch) guides campaign generation, a Voice Council challenges your answers, and a Last Boss tests mastery at the end.
 
 ## What It Does
 
-Try LORE live at https://lore.voltatile.tech with no account required. A `lore_device` cookie saves your campaigns in PostgreSQL, and a pre-baked demo (*The Last Beacon*) launches onto the stage with no generation wait.
+Open https://lore.voltatile.tech with no account needed. An anonymous device cookie saves progress in PostgreSQL. A pre-baked demo (*The Last Beacon*) launches onto the stage with built-in visual templates so you can play at once, while uploading your own file triggers live Gemini-written Remotion animations.
 
-1. **Drop your study file on the home composer.** Upload a text-based PDF, DOCX, PPTX, TXT, or Markdown file up to 25 MB, pick 1 to 5 chapters, and add optional instructions in English or Indonesian. Your browser extracts the text using `pdfjs-dist`, `mammoth`, or `jszip`, cutting upload bandwidth and server-side parsing risk before sending extracted text to the AI pipeline.
-2. **Watch Hazel brew your campaign.** Gemini extracts structured concepts with source evidence from your material, and you pick which concepts stay. As the backend plans the haunted world, writes chapters, and streams animation builds over SSE, an ASCII scene animates Hazel tossing your chosen concept names into a cauldron beside glowing pumpkins.
-3. **Play on the 3-panel Black Cat Gold stage.** Three synchronized panels run on a fixed 1440x900 desktop board (and a 390x844 phone board) scaled as one piece:
-   - **Character Stage:** Procedural ASCII characters shift expressions as they teach and react in front of a haunted city gate and an animated pumpkin field.
-   - **Remotion Canvas:** Plays custom AI-written TypeScript animations inside a verified sandbox iframe, with five JSON visual primitives (`vectors`, `plot`, `diagram`, `table`, `formula`) ready as a deterministic fallback.
-   - **Dialogue & In-World Q&A:** Streams story beats with a `fast | animate` pacing toggle, a chat log, keyboard shortcuts, and inline Q&A so you can ask the character a question mid-lesson without leaving the story.
-4. **Face the Voice Council and the Last Boss.** During puzzles, story characters step forward as a Voice Council, each making a claim while you choose whom to trust. Wrong answers burn a candle of HP and route you down a consequence branch; right answers build mastery. After you clear the chapters, a final **Last Boss** chapter tests distinct challenges from each concept you learned, ending on a full-height completion report with replay controls.
-5. **Synthesized Halloween audio, no asset files.** A pure Web Audio synthesizer generates the background music loop and sound effects in code without MP3 downloads or extra packages, paired with volume and mute controls in the settings dialog.
+1. **Drop your study file.** Upload a text-based PDF, DOCX, PPTX, TXT, or Markdown file up to 25 MB, pick 1 to 5 chapters, and add optional instructions in English or Indonesian. Your browser extracts the text with `pdfjs-dist`, `mammoth`, or `jszip`, cutting upload bandwidth and server parsing risk before sending text to the AI pipeline.
+2. **Watch Hazel brew your campaign.** Gemini extracts concepts backed by quotes from your source file, and you pick which concepts stay. As the backend plans the world, writes chapters, and streams animation builds over Server-Sent Events (SSE), an ASCII scene animates Hazel tossing your concepts into a cauldron beside glowing pumpkins. Hit **Skip** at any point during animation streaming to jump into the story with built-in visual templates.
+3. **Play on the 3-panel Black Cat Gold stage.** Three panels scale together on a fixed 1440x900 desktop board. On a 390x844 phone screen, they stack top to bottom: canvas first, active speaker in the middle, and an expandable dialogue box below.
+   - **Character Stage:** Procedural ASCII characters shift expressions in front of a haunted city gate and an animated pumpkin field.
+   - **Remotion Canvas:** Plays verified AI-written TypeScript animations inside a sandboxed iframe, backed up by five built-in JSON-driven visual templates (`vectors`, `plot`, `diagram`, `table`, `formula`) if generation fails or gets skipped.
+   - **Dialogue & In-World Q&A:** Streams story beats with a `fast | animate` typewriter speed toggle, chat log, keyboard shortcuts, and inline Q&A so you can ask the character a question mid-lesson without leaving the story.
+4. **Survive the Voice Council and Last Boss.** Take *The Last Beacon*, which teaches linear combinations. A dying beacon needs a resonance of `(5, 4)` from Crystal A `(2, 1)` and Crystal B `(1, 2)`. Characters step up as a Voice Council pitching competing recipes (`1A + 1B` vs `2A + 1B`) while the canvas animates vector addition. Trusting the wrong voice burns a candle and routes you into a consequence branch. Clearing the chapters unlocks a **Last Boss** testing each learned concept, ending on a completion report with replay controls.
+5. **Synthesized Halloween audio, no media files.** A pure Web Audio synth generates the background music loop and sound effects in code with no MP3s or extra audio libraries. You can adjust volume or mute in settings.
 
 ## How We Built It & System Architecture
 
 ![LORE System Architecture on AWS ap-southeast-3](https://raw.githubusercontent.com/Nnaory/lore/main/docs/assets/lore-architecture.png)
 
-We split LORE into three runtimes so Gemini writes narrative beats and animation code while deterministic code holds security, game state, and cost boundaries.
+We split LORE across three runtimes with a clean boundary: Gemini writes story beats and animation code, while deterministic code enforces security, game state, and spending caps.
 
-### 1. The Brain and Nerves (Steps 1 to 4)
-- **Step 1 & 2 (Browser -> Web Tier -> API):** Next.js 16 (App Router, React 19, React Compiler, Tailwind 4) runs behind Caddy over HTTPS on a public EC2 `t3.micro` instance with no AI keys. Caddy proxies `/api/v1/*` with a 330-second timeout and SSE flushing to FastAPI on a private EC2 `t3.micro` instance (`10.20.10.10:8000`).
-- **Step 3 (Persistence):** FastAPI (Python 3.12, SQLAlchemy 2, Alembic) stores projects, campaign state, and animation records in private Amazon RDS PostgreSQL 16 (`db.t3.micro`) over SSL.
-- **Step 4 (4-Layer AI Pipeline & Egress):** Outbound Gemini calls route through a `t3.micro` NAT instance using ordered model fallback (`gemini-3.5-flash-lite -> gemini-3.7-flash -> gemini-3.8-flash`). FastAPI enforces per-IP, per-owner, daily, and concurrency rate limits to cap Gemini API spend. Four pipeline layers handle material analysis, campaign planning, story writing, and mid-story Q&A, with matching Pydantic v2 and Zod schemas validating each response.
+### 1. Request Flow & AI Pipeline (Steps 1 to 4)
+- **Steps 1 & 2 (Browser -> Web -> API):** Next.js 16 (App Router, React 19, React Compiler, Tailwind 4) runs behind Caddy over HTTPS on a public EC2 `t3.micro` holding no AI keys. Caddy forwards `/api/v1/*` with a 330-second timeout and SSE flushing to FastAPI on a private EC2 `t3.micro`.
+- **Step 3 (Database):** FastAPI (Python 3.12, SQLAlchemy 2, Alembic) stores projects, campaign state, and animation records in private Amazon RDS PostgreSQL 16 (`db.t3.micro`) over SSL.
+- **Step 4 (4-Layer AI Pipeline):** Outbound Gemini calls exit through a `t3.micro` NAT instance with ordered fallback (`gemini-3.5-flash-lite -> gemini-3.7-flash -> gemini-3.8-flash`). FastAPI enforces per-IP, per-owner, daily, and concurrency limits to cap Gemini API spend. Four layers handle material analysis, campaign planning, story writing, and mid-story Q&A, checked by matching Pydantic v2 and Zod schemas.
 
-### 2. The Self-Healing Animation Heart (Steps 5 to 7)
-- **Step 5 (LangGraph Repair Loop -> 7-Stage Verifier Lambda):** After stories finish writing, the client opens a separate SSE stream per animation target (up to 4 targets per campaign, each inside a 240-second budget that fits inside Caddy's 330-second timeout). A LangGraph state machine (`generate -> verify -> repair -> publish`) asks Gemini for a single `main.ts` Remotion file and invokes a private Node 22 AWS Lambda container (`1536 MB`, `60 s`, no outbound internet, no secrets). The Lambda runs seven fail-closed stages in order:
-  1. `size`: caps source at 32 KB and bundled output at 128 KB.
-  2. `policy`: walks the TypeScript AST to ban URLs, dynamic imports, non-kit hex colors, unsafe identifiers, and JSX escapes.
-  3. `eslint`: runs custom `eslint-plugin-lore` rules (no module state, frame usage required, no inline disable directives, plus non-blocking kit-style warnings).
-  4. `tsc`: type-checks against pinned React 19 and Remotion declarations and blocks suppression directives.
-  5. `esbuild`: compiles a reproducible bundle without host path leaks.
-  6. `render`: runs the bundle in a Worker thread inside a stripped Node `vm` + jsdom harness (`WebAssembly` removed, 2-second frame watchdog, DOM node cap, determinism check).
-  7. `fidelity`: confirms required lesson tokens render on screen and forbidden answer tokens stay hidden on puzzles.
-  If a stage rejects the code, structured diagnostics loop back into the LangGraph `repair` node (up to 4 attempts) while streaming live stage events over SSE. If all attempts fail, the stage renders the deterministic JSON Remotion scene.
-- **Step 6 & 7 (Immutable S3 -> SHA-256 Sandbox Iframe):** FastAPI writes passing bundles (`main.ts`, `main.js`, `manifest.json`) through a free S3 Gateway Endpoint into private S3 with no overwrite path. During playback, FastAPI issues a 300-second presigned URL. Your browser downloads `main.js` from S3, verifies its SHA-256 digest against the manifest hash, and runs it inside an iframe locked to `sandbox="allow-scripts"` (no `allow-same-origin`, opaque null origin) with CSP `default-src 'none'; connect-src 'none'; img-src data:; font-src data:` and embedded data-URI fonts.
+### 2. Animation Verifier & Browser Sandbox (Steps 5 to 7)
+- **Step 5 (LangGraph Loop -> 7-Stage Verifier Lambda):** After stories finish writing, the browser opens one SSE stream per animation target (up to 4 targets). Each target runs inside a 240-second budget, fitting Caddy's 330-second proxy window. A LangGraph agent (`generate -> verify -> repair -> publish`) asks Gemini for a `main.ts` file, then sends it to a private Node 22 Lambda (`1536 MB`, `60 s`, no internet, no secrets) running 7 fail-closed checks:
+  1. `size`: caps source at 32 KB and bundled JS at 128 KB.
+  2. `policy`: walks the TypeScript AST to ban URLs, dynamic imports, non-kit colors, unsafe globals, and JSX escapes.
+  3. `eslint`: runs custom `eslint-plugin-lore` rules (no module state, must animate across frames, no inline disable comments, plus non-blocking style warnings).
+  4. `tsc`: type-checks against pinned React 19 and Remotion declarations and blocks suppression comments.
+  5. `esbuild`: builds a reproducible bundle with no host path leaks.
+  6. `render`: evaluates the bundle inside a Worker thread running a stripped Node `vm` and jsdom harness. We strip `WebAssembly`, enforce a 2-second frame watchdog and DOM node cap, and render frames twice to check determinism.
+  7. `fidelity`: confirms required lesson terms appear on screen and puzzle answer tokens stay hidden.
+  If a stage rejects code, structured errors loop back into the LangGraph `repair` node (up to 4 tries) while streaming SSE progress. If all tries fail, the stage falls back to a built-in visual template.
+- **Step 6 (Immutable S3 Storage):** FastAPI writes passing bundles (`main.ts`, `main.js`, `manifest.json`) through a free S3 Gateway Endpoint into private S3 with no overwrite path.
+- **Step 7 (SHA-256 Sandbox Playback):** On playback, FastAPI signs a 300-second URL and returns the expected `bundle_sha256` from PostgreSQL. Your browser fetches `main.js` with `credentials: "omit"`, verifies its SHA-256 hash against that API digest, and mounts it inside an opaque null-origin iframe (`sandbox="allow-scripts"`, no `allow-same-origin`). Its CSP (`default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'`) serves our static sandbox runner script via `'self'` and evaluates the verified bundle with embedded data-URI fonts while blocking all network calls and nested frames.
 
-### 3. The Lab Guardrails (Step 8)
-- **Step 8 (Zero-SSH CI/CD & AWS Cost Ceiling):** Terraform manages the `ap-southeast-3` (Jakarta) VPC, subnets, IAM OIDC roles, SSM Parameter Store, Secrets Manager, and private ECR registry. GitHub Actions pushes images to GHCR/ECR and deploys via OIDC and AWS Systems Manager Run Command with no SSH port open. The AWS infrastructure runs at an **~$50/mo baseline** (AWS compute, RDS, NAT, and storage; separate from rate-limited Gemini API calls), guarded by an **AWS Budgets $70 auto-deny policy** and 146 static Python CI checks enforcing tags and cost limits on pull requests.
+### 3. CI/CD & AWS Cost Guardrails (Step 8)
+- **Step 8 (Zero-SSH Deploys & Cost Cap):** Terraform manages the `ap-southeast-3` (Jakarta) VPC, IAM OIDC roles, SSM Parameter Store, Secrets Manager, and private ECR registry. GitHub Actions pushes images to GHCR and ECR, then deploys via OIDC and SSM Run Command with no SSH port open. AWS hosting runs at an **~$50/mo baseline** (compute, RDS, NAT, storage; separate from rate-limited Gemini calls), backed by an **AWS Budgets $70 IAM action** that attaches a deny-new-spend policy if costs cross the threshold.
 
 ## How We Used Kiro
 
-Keeping four stacks in one repo (Next.js 16, FastAPI/LangGraph, Node 22 Lambda, Terraform) required strict guardrails. We ran **Kiro IDE** and **Kiro CLI** together, committing all configuration under `.kiro/` (indexed in `.kiro/README.md`). For each major subsystem, our workflow moved through five stages: update steering docs, author a spec, implement via least-privilege custom agents and hooks, lock invariants with `fast-check` property tests, and finish with a read-only diff review.
+Three runtimes plus Terraform in one repo break fast without hard guardrails. We ran **Kiro IDE** and **Kiro CLI** together, checking all configuration into `.kiro/` (indexed in `.kiro/README.md`). For big features, we followed one repeatable loop: update steering docs, write a spec, ship through scoped agents and hooks, fuzz boundaries with property tests, and finish with a read-only diff review.
 
 ### Kiro IDE vs. Kiro CLI
-- **Kiro IDE** drove visual iteration, spec reviews, UI kit verification against our reference canvas frames, and focused vibe sessions on interactive stage components.
-- **Kiro CLI (`kiro-cli`)** handled structured spec authoring (Release 13 persistence migration), MCP server setup (`kiro-cli mcp add`), custom agent validation (`kiro-cli agent validate`), and terminal-driven test and review loops.
+- **Kiro IDE** powered visual iteration, spec reviews, UI checks against our HTML reference designs, and short vibe sessions on stage components.
+- **Kiro CLI (`kiro-cli`)** drove spec drafting (Release 13 persistence), MCP setup (`kiro-cli mcp add`), custom agent validation (`kiro-cli agent validate`), and terminal test loops.
 
 ### Spec-Driven Development vs. Vibe Sessions
-We used **Vibe sessions** for exploration, dead-code cleanup, and refactoring steering files. Any change crossing multiple layers went through a full Kiro Spec (`requirements.md`, `design.md`, `tasks.md`) under `.kiro/specs/`:
+We saved **Vibe sessions** for exploration, dead-code cleanup, and steering edits. Multi-layer changes went through a full Kiro Spec (`requirements.md`, `design.md`, `tasks.md`) under `.kiro/specs/`:
 
-1. **`r13-persistence-migration`** (Release 13) moved campaign storage from browser IndexedDB to FastAPI and PostgreSQL 16. We logged 22 task summaries (`T0` through `T12`, `F1` through `F8`, `D1`) plus `fixes-after-review.md`. Post-implementation review caught three state bugs: `stories_completed` drifting from stored state, `updated_at` moving backward on out-of-order sync, and repeated imports rewriting unchanged records. We wrote six new tests, ran them against pre-fix commit `f339ac0` to prove they failed there, then landed the fixes and confirmed all 108 Postgres tests passed.
-2. **`ui-redesign`** rebuilt each screen around the *Black Cat Gold* ASCII kit. Alongside the spec, we kept a 687-line `deviations.md` and a `HANDOFF.md` recording each user-approved adjustment (such as pinning Zod to `3.25.28` after `tsc` broke on Zod 4 and adding `fast-check` for layout invariants), so new sessions resumed without repeated questions.
-3. **`ai-remotion-animation`** coordinated our largest cross-runtime feature: LangGraph generation, the 7-stage Lambda verifier, S3 storage, Terraform resources, and the SHA-256 browser sandbox.
+1. **`r13-persistence-migration`** (Release 13) moved saved campaigns from IndexedDB to FastAPI and PostgreSQL 16 across 22 task summaries (`T0` to `T12`, `F1` to `F8`, `D1`). Post-implementation review (`fixes-after-review.md`) caught three state bugs: drifting `stories_completed` counts, backward `updated_at` timestamps on out-of-order sync, and repeated imports overwriting unchanged rows. We wrote 6 regression tests, verified they failed against pre-fix commit `f339ac0`, then landed the fixes and confirmed all 108 Postgres tests passed.
+2. **`ui-redesign`** rebuilt the UI on the *Black Cat Gold* ASCII kit. We kept a 687-line `deviations.md` and `HANDOFF.md` logging approved changes (like pinning Zod to `3.25.28` after Zod 4 broke `tsc`, and adding property tests for layout checks), so new sessions picked up without rehashing old decisions.
+3. **`ai-remotion-animation`** coordinated the cross-stack animation rollout across Python, Node 22, Next.js, and Terraform.
 
 ### Orchestrated Parallel Execution
-For `ai-remotion-animation`, an orchestrator ran sub-agents in parallel across `tasks.md`, controlled by two operational files:
-- **`execution-override.md`** enforced worker limits: no `git` writes, no `aws`/`gh`/`terraform apply` calls, no edits to lockfiles or existing migrations, and a compact fixed report format.
-- **`execution-ledger.md`** tracked cross-task discoveries and environment limits. While the execution sandbox ran offline (blocking `npm install`, `pip`, Docker, and `terraform plan`), workers tagged unverified steps as `[belum diverifikasi]` (Indonesian for "not yet verified") beside the exact online verification command, leaving no fake green checks behind.
+On `ai-remotion-animation`, an orchestrator ran parallel sub-agents across `tasks.md` under two control files:
+- **`execution-override.md`** locked down workers: no `git` writes, no `aws`/`gh`/`terraform apply`, no lockfile or old migration edits, and a compact report format.
+- **`execution-ledger.md`** logged cross-task discoveries and environment blockers. Because our agent worker sandbox ran offline with no DNS (blocking `npm install`, `pip`, Docker, and `terraform plan`), workers tagged unverified steps as `[belum diverifikasi]` (Indonesian for "not yet verified") beside the exact online command to run. No worker faked a green check.
 
-### Steering Docs: Progressive Context Without Bloat
-At the start of development, one large `lore-overview.md` flooded context with unrelated details. We split it into **11 targeted files** inside `.kiro/steering/` and audited each file against real source code:
-- **4 `always` files:** `product`, `tech`, `structure`, and `conventions`.
-- **6 `fileMatch` files:** `ai-pipeline`, `game-engine`, `persistence`, `theme-halloween`, `backend`, and `infra`, loaded on demand by path glob.
-- **1 `manual` file:** `known-issues`, pulled into context via `#known-issues`.
+### Steering Docs: Right Context at the Right Time
+One giant `lore-overview.md` flooded context with noise early on, so we split it into **11 focused files** in `.kiro/steering/` and audited them against real code:
+- **4 `always` files:** `product`, `tech`, `structure`, `conventions`.
+- **6 `fileMatch` files:** `ai-pipeline`, `game-engine`, `persistence`, `theme-halloween`, `backend`, `infra`, loaded on demand by path glob.
+- **1 `manual` file:** `known-issues`, pulled in via `#known-issues`.
 
-This split kept Kiro aligned with core repo conventions across sessions: pure logic under `frontend/src/lib` with thin React hooks on top, `{ ok: true } | { ok: false }` result unions instead of thrown exceptions, Zod and Pydantic validation at trust boundaries, and expand-only Alembic migrations.
+Splitting context kept Kiro aligned with our repo rules. Logic stays pure in `frontend/src/lib` under thin hooks, functions return `{ ok: true } | { ok: false }` unions instead of exceptions, Zod and Pydantic check trust boundaries, and Alembic migrations stay additive-only (no destructive downgrades).
 
 ### Agent Hooks: Automated Guardrails
 Four zero-dependency Node hooks under `.kiro/hooks/` enforce repo safety without relying on model memory:
-- **`session-start`:** prints the active branch and repo guardrails at session start.
-- **`protect-files`:** blocks hand edits to lockfiles, existing Alembic revisions, `.env*`, `*.tfvars`, `*.tfstate*`, `node_modules`, and `.next`.
-- **`check-after-edit`:** runs `ruff` on edited backend `.py` files and `eslint` on edited frontend `.ts`/`.tsx` files right after each edit, catching errors at the line that introduced them.
-- **`guard-shell`:** blocks `terraform apply/destroy`, mutating AWS CLI calls, `docker push`, `git push --force`, `alembic downgrade`, and `rm -rf` (shipped with `"enabled": false` for explicit opt-in per machine). Because CI applies Terraform on merge to `main`, blocking local applies prevents expensive mistakes.
+- **`session-start`:** prints the active branch and project rules on boot.
+- **`protect-files`:** blocks edits to lockfiles, existing Alembic revisions, `.env*`, `*.tfvars`, `*.tfstate*`, `node_modules`, and `.next`.
+- **`check-after-edit`:** runs `ruff` on edited `.py` files and `eslint` on edited `.ts`/`.tsx` files right after an edit, flagging bugs on the line that caused them.
+- **`guard-shell`:** blocks `terraform apply/destroy`, mutating AWS CLI calls, `docker push`, `git push --force`, `alembic downgrade`, and `rm -rf`. We keep `"enabled": false` in git so fresh clones don't hit surprise shell blocks, and flip it on per machine because CI applies Terraform on merge to `main`.
 
-### Custom Agents and Skills: Least-Privilege Workflows
-We defined **4 scoped custom agents** in `.kiro/agents/` and **2 reusable runbook skills** in `.kiro/skills/`:
-- **`frontend`** writes inside `frontend/src` and `frontend/tests` and runs Next.js, TypeScript, ESLint, and Vitest checks.
-- **`backend`** writes inside `backend/` and `deploy/web/Caddyfile`, while denying `alembic downgrade`, `terraform`, `aws`, and `git push`.
-- **`infra`** runs read-only (`fs_write` denied) with the `lore-infra-docs` knowledge base (`docs/infra`) and `@aws-docs` MCP attached, validating `terraform fmt/validate`, shellcheck, and cost guardrails.
-- **`reviewer`** runs read-only (`fs_write` denied) over `git diff` and `git log`, instructed to report bugs, security flaws, and missing tests with `file:line` precision and *"Do not praise the code and do not pad the report."*
-- **Skills (`frontend-module` and `infra-change`)** codify exact checklists for adding new modules with mirrored tests and keeping Terraform cost and tag checkers synchronized.
+### Custom Agents and Skills: Least-Privilege Roles
+We defined **4 scoped agents** in `.kiro/agents/` and **2 runbook skills** in `.kiro/skills/`:
+- **`frontend`** writes inside `frontend/src` and `frontend/tests`, running Next.js, TypeScript, ESLint, and Vitest.
+- **`backend`** writes inside `backend/` and `deploy/web/Caddyfile`, while blocking `alembic downgrade`, `terraform`, `aws`, and `git push`.
+- **`infra`** runs read-only (`fs_write` denied) with the `lore-infra-docs` knowledge base (`docs/infra`) and `@aws-docs` MCP attached, validating `terraform fmt/validate`, shellcheck, and cost rules.
+- **`reviewer`** runs read-only (`fs_write` denied) over `git diff` and `git log`. Its prompt demands `file:line` findings and instructs: *"Do not praise the code and do not pad the report."*
+- **Skills (`frontend-module` and `infra-change`)** hold exact checklists for 1:1 `src`-to-`tests` mirroring and Terraform cost/tag parity.
 
-### MCP Integration: Live AWS Documentation
-`.kiro/settings/mcp.json` registers `awslabs.aws-documentation-mcp-server@latest` (configured through `kiro-cli mcp add`) and exposes it to the `infra` agent. While authoring `infra/animation.tf` IAM policies, Lambda container image rules, and ECR permissions (`ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer`, `ecr:SetRepositoryPolicy`), Kiro pulled current AWS documentation instead of guessing from stale training data.
+### MCP Integration: Live AWS Docs
+`.kiro/settings/mcp.json` connects `awslabs.aws-documentation-mcp-server@latest` (added via `kiro-cli mcp add`) to the `infra` agent. While writing `infra/animation.tf` IAM policies and ECR permissions (`ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer`, `ecr:SetRepositoryPolicy`), Kiro checked live AWS docs instead of guessing from stale training data.
 
 ### Property-Based Testing (PBT) with `fast-check`
-Hand-written unit tests miss adversarial inputs, so we enabled **Property-Based Testing (`fast-check`) across 32 test files** (22 inside `frontend/tests/`, 10 inside `animation-verifier/tests/`):
-- **Stage and UI invariants:** Suites like `board-scale-fit`, `layout-breakpoint`, and `ascii-properties` verify that desktop (`1440x900`) and phone (`390x844`) layouts fit without clipping and that procedural ASCII generators stay total and deterministic across arbitrary inputs.
-- **Animation security and protocol invariants:** Suites like `policy.property`, `sse-parser`, and `tokens.property` fuzz untrusted TypeScript code, SSE streams (including U+2028 line separators), SHA-256 checks, and token normalization rules.
-- PBT caught real edge cases example tests missed, including a non-idempotent Unicode combining-mark case (`"e \u0301"`) in token normalization and lexer edge cases inside our comment scanner.
+Example tests miss adversarial edge cases, so we enabled **`fast-check` across 32 property test files** (22 in `frontend/tests/`, 10 in `animation-verifier/tests/`):
+- **Layout and ASCII invariants:** Suites like `board-scale-fit`, `layout-breakpoint`, and `ascii-properties` verify that desktop and phone boards scale without clipping and that ASCII generators stay deterministic on random inputs.
+- **Verifier and protocol invariants:** Suites like `policy.property`, `sse-parser`, and `tokens.property` fuzz untrusted TypeScript, SSE streams, SHA-256 digests, and token normalization.
+- **Real bug caught:** Fuzzing token normalization uncovered a non-idempotent Unicode combining-mark edge case (`"e \u0301"`) that example unit tests missed.
 
 ## Challenges We Ran Into
 
-### 1. The `a! / 2; // @ts-ignore` Lexer Escape
-Our 7-stage animation verifier blocks TypeScript suppression comments (`@ts-ignore`, `@ts-expect-error`) so Gemini cannot silence compiler errors. An early hand-rolled comment scanner misread `a! / 2; // @ts-ignore`: it treated `!` as a non-terminating token, parsed `/ 2` as a regex literal, and skipped straight past `// @ts-ignore`. We rewrote `animation-verifier/src/policy/comments.ts` around `ts.createSourceFile` with per-segment scanning, cross-checked it against the TypeScript compiler across 210+ paired cases and 200 random sources, and locked the regression into `fixtures/bad/ts-ignore-after-non-null.ts`.
+### 1. A single `!` let AI bypass our TypeScript check
+- **The bug:** Our verifier blocks `// @ts-ignore` so Gemini can't mute compiler errors, yet `a! / 2; // @ts-ignore` slipped straight past our first scanner.
+- **The cause:** Our hand-rolled scanner misread `/ 2` after TypeScript's `!` non-null assertion as a regex literal, then skipped the trailing comment.
+- **The fix:** We rewrote `animation-verifier/src/policy/comments.ts` on `ts.createSourceFile` and cross-checked it against `tsc` on 210+ edge-case snippets plus 200 random files.
 
-### 2. Sandboxing Remotion Renders Inside Node `vm` + jsdom
-Running untrusted Remotion components inside a zero-egress Lambda hit two surprises during Stage 6 (`render`) and Stage 7 (`fidelity`). Node's default `vm` context exposes `WebAssembly`, opening a potential escape surface for LLM-written code, so we stripped `WebAssembly` out of the `vm` context before evaluating any bundle. Inside jsdom, Remotion's `<Thumbnail>` also sets `opacity: 0` on an outer wrapper, causing all initial good fixtures to fail `FIDELITY_TOKEN_MISSING`. Inspecting inside the wrapper fixed token extraction while preserving our puzzle answer-leak check (`fidelity-forbidden-token-visible.ts`).
+### 2. Remotion's `<Thumbnail>` hid valid text inside our verifier
+- **The bug:** All 8 of our initial good animation fixtures failed the fidelity check with `FIDELITY_TOKEN_MISSING`.
+- **The cause:** Our text extractor skips elements styled with `opacity: 0` so AI can't smuggle invisible keywords. Inside jsdom, Remotion's `<Thumbnail>` sets `opacity: 0` on its own outer wrapper, hiding the whole scene from our check.
+- **The fix:** In `animation-verifier/src/steps/render-core.ts`, we stepped inside Remotion's outer wrapper before checking visibility. Hidden-element filtering and puzzle answer-leak blocks stayed intact on the AI's component.
 
-### 3. Next.js 16 `<Activity>` and the Silent Iframe Timeout
-Next.js 16 `cacheComponents` preserves hidden pages inside `<Activity>`. If a player left a story stage with a running sandboxed animation and returned, `SandboxFrame` re-ran its effect and waited for a `ready` message that the already-booted iframe had already sent, hitting an 8-second timeout and dropping to fallback. We built a targeted remount boundary on reveal (`use-on-reveal.ts`) that re-initializes active animations while keeping failed animations pinned to deterministic fallback.
+### 3. Navigating away from a stage froze live animations for 8 seconds
+- **The bug:** Players who navigated away from a stage page and returned watched live animations hang for 8 seconds, then drop to the JSON fallback.
+- **The cause:** React 19 `<Activity>` (via Next.js 16 `cacheComponents`) keeps hidden pages alive in memory during in-app navigation. On return, our iframe wrapper re-ran its effect and waited for a `ready` signal the live iframe had already sent.
+- **The fix:** We added a reveal remount hook (`use-on-reveal.ts`) that resets active animations fresh on return while keeping failed scenes on fallback.
 
-### 4. Keeping Three Runtimes Byte-Identical Under One Contract
-LORE runs Next.js 16 on Node 26, FastAPI on Python 3.12, and the Lambda verifier on AWS's Node 22 container image. All three depend on identical animation limits, diagnostic codes, SSE framing, and React/Remotion package versions. Drift between any two layers causes silent runtime breaks. We solved this with a single source of truth (`animation-verifier/contract/animation-contract.json`), a CI parity checker (`scripts/sync-animation-contract.py --check`), pinned exact versions verified by `scripts/ci/check-animation-versions.py`, and shared SSE fixtures.
+### 4. Three runtimes drifted on error codes, line breaks, and package versions
+- **The bug:** Our shared SSE fixture failed over `TS2322` vs `TSC_2322`, Python's `str.splitlines()` split on Unicode `U+2028` where JavaScript didn't, and frontend vs verifier Remotion versions risked silent drift.
+- **The cause:** Hand-maintained error codes, parsers, and pinned dependencies diverge fast when two languages share one wire protocol.
+- **The fix:** We locked one JSON contract (`animation-verifier/contract/animation-contract.json`), automated contract and package-version parity checks in CI, and shared one byte-identical SSE fixture across Python and TypeScript tests.
 
 ## Accomplishments That We're Proud Of
 
-- **Live production stack on AWS Jakarta (`ap-southeast-3`):** https://lore.voltatile.tech runs end to end with no login wall, PostgreSQL 16 persistence, Zero-SSH OIDC deploys, an ~$50/mo AWS baseline, and a $70 Budgets auto-deny cap.
-- **Verified AI code generation at runtime:** Our 45-fixture verifier corpus (8 good, 34 fail-closed bad, 3 non-blocking style/console warn) protects the browser while letting Gemini write live Remotion animations for arbitrary study material.
-- **Procedural audiovisual polish with no media assets:** 40/40 golden parity ASCII tests plus a pure Web Audio Halloween soundtrack and SFX engine.
-- **Full-repo verification depth:** 146 frontend Vitest files (including 22 `fast-check` PBT suites), 62 backend Pytest files, 30 verifier test files (including 10 `fast-check` PBT suites), and 146 static Python CI guardrail test cases for Terraform cost and tags.
+- **45-fixture adversarial verifier corpus:** 8 good, 34 fail-closed bad, and 3 non-blocking style/console warn fixtures guard live LLM-written Remotion code in production.
+- **238 test files + 146 Terraform CI assertions:** 146 frontend Vitest files, 62 backend Pytest files, and 30 verifier suites (covering 32 `fast-check` property files and 40/40 ASCII reference-frame snapshots), backed by 146 static CI checks for AWS tags and cost rules.
+- **No media assets shipped:** Procedural ASCII generators and a pure Web Audio synthesizer produce all character art, scenes, music, and sound effects in code.
+- **Production deployment under a hard budget:** https://lore.voltatile.tech runs live in Jakarta with no login barrier, PostgreSQL persistence, and an automated AWS Budgets deny-new-spend cap.
 
 ## What We Learned
 
-- **Prompt reminders failed under multi-session drift; hooks held.** Moving rules out of chat instructions into `.kiro/hooks/` (`protect-files`, `check-after-edit`, `guard-shell`) and read-only agents stopped lockfile edits, stale Alembic changes, and risky local Terraform runs before they touched git history.
-- **Honest ledgers and failing pre-fix tests beat blind green badges.** Running six new `r13-persistence-migration` tests against pre-fix commit `f339ac0` proved our fixes caught real bugs, and logging offline gaps in `execution-ledger.md` kept parallel sub-agents from faking completion.
-- **Property-based testing earns its keep fastest on security boundaries.** Fuzzing the AST comment scanner, Unicode token normalizer, SSE parser, and stage scaler with `fast-check` exposed edge cases (`"e \u0301"`, U+2028 line breaks, lexer regex escapes) that example-based unit tests missed.
-- **Tight visual constraints made the theme stronger.** Banning rounded corners, cards, gradients, and multi-genre pickers forced each Halloween element (candles, Hazel's Cauldron, Voice Council, Last Boss) to serve a real gameplay role.
+- Prompt instructions fade across long agent sessions. Hard boundaries belong in executable hooks and read-only agent permissions, where mistakes fail at tool call time instead of landing in git.
+- Speed from parallel AI workers turns into technical debt unless you force honest unverified-step tracking and prove each bug fix by watching the new test fail first.
+- Example unit tests validate the happy path you thought of; property-based testing breaks the parsers and layout math you assumed were safe.
+- Committing to a single Halloween theme paid off more than offering genre toggles, because each screen and puzzle could reinforce one mood. Meanwhile, banning cards, blur, and gradients kept stark ASCII art readable beside live animations.
 
 ## What's Next for LORE
 
-- **Interactive Remotion simulations paused on keyframes:** Let learners drag vectors, tweak plot parameters, and manipulate live sandboxed scenes before locking in their Voice Council answer.
-- **Pre-generation AI Scope Grilling:** Add a short human-in-the-loop interview before Hazel's Cauldron starts brewing so broad 100-page textbooks narrow down to the exact subtopics a student wants for 1 to 5 chapters.
-- **Shareable haunted campaigns:** Generate read-only links so teachers and study groups can share a brewed campaign and compare completion reports and Last Boss scores.
-- **Richer adaptive audio and accessibility:** Expand procedural Web Audio motifs per chapter state (exploration, Voice Council tension, Last Boss) alongside screen-reader descriptions for generated animations.
+- **Interactive Remotion puzzles paused on keyframes:** Let students drag vectors and tweak live parameters inside the verified sandbox before picking their Voice Council answer.
+- **Pre-generation AI Scope Grilling:** Add a short chat interview before Hazel's Cauldron starts brewing, so students uploading a 100-page textbook can pick the exact subtopics they want across 1 to 5 chapters.
+- **Shareable haunted campaigns:** Generate read-only links so teachers and study groups can share a brewed campaign and compare Last Boss scores.
+- **Adaptive audio and accessibility:** Expand procedural Web Audio motifs per scene mood (exploration, Voice Council tension, Last Boss) plus screen-reader descriptions for generated animations.
+
+Reading a 60-page slide deck puts you to sleep by page four. Playing through *The Last Beacon* at https://lore.voltatile.tech gives you a reason to remember it tomorrow.
