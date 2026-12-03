@@ -12,6 +12,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "LORE — Interactive Learning Visual Novel",
   description: "Learn by Living the Knowledge.",
+  manifest: "/manifest.webmanifest",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
