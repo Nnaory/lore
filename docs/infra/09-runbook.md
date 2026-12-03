@@ -62,6 +62,50 @@ aws ssm put-parameter --name /lore/prod/api/env/GOOGLE_API_KEY \
 
 Lalu render ulang env dan restart container api (rilis ulang api, atau `/opt/lore/deploy.sh api` lewat SSM), dan cek dari instance api: `curl -fsS http://127.0.0.1:8000/health/ai` harus mengembalikan `{"configured":true}`. Key bawaan `alias/aws/ssm` dipakai, jadi tidak ada resource KMS atau biaya tambahan. Jangan menaruh key di shell history bersama (pakai `read -s` atau `--cli-input-json` dari file sementara).
 
+### 3.2b Pindah ke Vertex AI (`AI_PROVIDER=vertex`)
+
+Vertex AI tidak memakai API key. Backend meminta token berumur pendek dari service account GCP (`google-auth`), dan key JSON service account disimpan di SSM sebagai `GOOGLE_SERVICE_ACCOUNT_JSON_B64` (base64, satu baris). Kondisi bawaan tetap `google`; beralih adalah satu PR yang mengubah `default` variabel `ai_provider` di `infra/variables.tf` menjadi `vertex`.
+
+Urutan penting: isi kredensial dulu, baru ganti provider. Selama `GOOGLE_SERVICE_ACCOUNT_JSON_B64` masih `__SET_ME__`, backend menganggap AI belum diatur (`/health/ai` mengembalikan `configured: false`, endpoint AI menjawab `PROVIDER_NOT_CONFIGURED`), sama seperti placeholder `GOOGLE_API_KEY`.
+
+1. Di GCP (project `filbert-test`), siapkan Vertex AI dan service account khusus dengan izin minimal. Service account `lore-api` dan role `roles/aiplatform.user` sudah dibuat; perintah di bawah aman diulang:
+
+```bash
+gcloud services enable aiplatform.googleapis.com --project filbert-test
+gcloud iam service-accounts create lore-api --project filbert-test
+gcloud projects add-iam-policy-binding filbert-test \
+  --member serviceAccount:lore-api@filbert-test.iam.gserviceaccount.com \
+  --role roles/aiplatform.user --condition=None
+gcloud iam service-accounts keys create lore-api-key.json \
+  --iam-account lore-api@filbert-test.iam.gserviceaccount.com
+```
+
+Service account yang baru dibuat kadang butuh beberapa detik sebelum bisa diberi role (`does not exist`); ulangi perintah `add-iam-policy-binding` setelah menunggu.
+
+2. `terraform apply` lewat CI harus sudah selesai (parameter terbentuk dengan placeholder `__SET_ME__`). Lalu isi nilainya, dan hapus file JSON lokal sesudahnya:
+
+```bash
+aws ssm put-parameter --name /lore/prod/api/env/GOOGLE_SERVICE_ACCOUNT_JSON_B64 \
+  --type SecureString --overwrite --value "$(base64 < lore-api-key.json | tr -d '\n')"
+rm -P lore-api-key.json 2>/dev/null || shred -u lore-api-key.json
+```
+
+Ukuran base64 sekitar 3,1 KB, masih di bawah batas 4 KB parameter Standard. Jangan menaruh key di repo, chat, atau shell history bersama.
+
+3. Merge PR yang mengubah `ai_provider` menjadi `vertex` (model otomatis menjadi `gemini-3.5-flash-lite,gemini-3.1-flash-lite`, lokasi `global`, project `filbert-test`; agen animasi mendapat `AI_ANIMATION_MODEL=gemini-3.5-flash,gemini-3.5-flash-lite` karena menulis kode dan gagal verifikasi memakai ulang panggilan). Setelah apply, rilis ulang api atau `/opt/lore/deploy.sh api` lewat SSM, lalu cek dari instance api: `curl -fsS http://127.0.0.1:8000/health/ai` harus mengembalikan `{"configured":true}`.
+
+Catatan: `/health/ai` hanya memeriksa konfigurasi, bukan kredensial. Bukti kredensial valid adalah satu generate nyata yang berhasil. Kredensial yang salah muncul sebagai kegagalan `PROVIDER_UNAVAILABLE` dengan alasan "Vertex AI credentials could not be used".
+
+Rollback: ubah `ai_provider` kembali ke `google` (PR) dan render ulang env. Parameter `GOOGLE_API_KEY` sengaja tidak dihapus supaya jalur lama tetap siap.
+
+Rotasi key, dengan urutan ini supaya container yang sedang jalan tidak kehilangan akses:
+1. Buat key baru (`gcloud iam service-accounts keys create ...`) dan isi ulang parameter dengan perintah put-parameter di atas.
+2. Render ulang env dan restart api. Container lama menyimpan kredensial di memori, jadi key lama masih dipakai sampai restart.
+3. Pastikan satu generate nyata berhasil.
+4. Baru hapus key lama: `gcloud iam service-accounts keys list --iam-account lore-api@filbert-test.iam.gserviceaccount.com`, lalu `gcloud iam service-accounts keys delete <KEY_ID> --iam-account lore-api@filbert-test.iam.gserviceaccount.com`.
+
+Untuk jangka panjang, Workload Identity Federation dari AWS ke GCP bisa menggantikan key berumur panjang ini tanpa mengubah kode backend.
+
 ### 3.3 Rollback
 
 Tiga cara, dari yang paling disarankan:

@@ -21,8 +21,9 @@ inclusion: always
   - Ruff: `line-length = 100`, aturan `E,F,I,B,UP` (`backend/pyproject.toml`).
 - **Env frontend (`frontend/.env.example`):** `NEXT_PUBLIC_PROJECT_STORE` (`idb` | `http`), `NEXT_PUBLIC_ANIMATIONS` (Flag_Web, `on` | `off`, default `off`; dibaca saat build dan di-inline, hanya nilai persis `on` yang menyalakan; `on` hanya setelah daftar periksa browser, smoke, pengukuran memori, dan estimasi biaya selesai; build arg di `frontend/Dockerfile` dan `release-web.yml` dari variabel repositori `NEXT_PUBLIC_ANIMATIONS`), dan opsional `LORE_API_ORIGIN` (target rewrite `/api/v1/*` saat `npm run dev`, default `http://localhost:8000`). Web tidak memegang key AI.
 - **Env backend:** `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGSSLMODE` (default `require`), `DB_POOL_SIZE` (default 5), `DB_MAX_OVERFLOW` (default 5, maks 10 koneksi per proses), `DB_CONNECT_TIMEOUT` (default 5), serta AI:
-  - `AI_PROVIDER=google` (satu-satunya provider; tidak ada provider offline/dummy di runtime);
-  - `GOOGLE_API_KEY` (atau `GEMINI_API_KEY`); tanpa key (atau placeholder `__SET_ME__`), endpoint AI mengembalikan `PROVIDER_NOT_CONFIGURED` dan UI menampilkan peringatan;
+  - `AI_PROVIDER=google` (Google AI Studio, default) atau `vertex` (Vertex AI); tidak ada provider offline/dummy di runtime;
+  - `google`: `GOOGLE_API_KEY` (atau `GEMINI_API_KEY`); tanpa key (atau placeholder `__SET_ME__`), endpoint AI mengembalikan `PROVIDER_NOT_CONFIGURED` dan UI menampilkan peringatan;
+  - `vertex`: `GOOGLE_CLOUD_PROJECT` (wajib), `GOOGLE_CLOUD_LOCATION` (default `global`), dan `GOOGLE_SERVICE_ACCOUNT_JSON_B64` (base64 key JSON service account, satu baris; kosong berarti Application Default Credentials untuk dev lokal; placeholder `__SET_ME__` berarti belum dikonfigurasi). Tanpa key API: token Bearer berumur pendek dari `google-auth`, kodenya hanya di `app/ai/gemini_client.py` (runbook 3.2b);
   - `AI_MODEL`: daftar model dipisah koma, dicoba berurutan (default `gemini-3.5-flash-lite`);
   - `AI_TIMEOUT_MS=300000` per request dan `AI_DEADLINE_MS=300000` total per langkah (default di `app/ai/settings.py`);
   - batas: `AI_RATE_PER_MINUTE_IP`, `AI_RATE_PER_MINUTE_OWNER`, `AI_DAILY_PER_IP`, `AI_MAX_CONCURRENT_PER_IP`, `AI_MAX_CONCURRENT_GLOBAL` (`app/ai/limits.py`);
