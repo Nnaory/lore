@@ -62,7 +62,7 @@ variable "protect_data" {
 variable "ai_provider" {
   description = "AI backend for the API: google (AI Studio key) or vertex (Vertex AI service account). Switch to vertex only after GOOGLE_SERVICE_ACCOUNT_JSON_B64 is set in SSM (docs/infra/09-runbook.md section 3.2b); changing this default through a PR is the switch."
   type        = string
-  default     = "google"
+  default     = "vertex"
 
   validation {
     condition     = contains(["google", "vertex"], var.ai_provider)
