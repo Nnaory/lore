@@ -6,16 +6,22 @@ fence stripping (JSON mode only), and a total deadline. `generate_json` asks for
 `application/json` and parses it; `generate_text` asks for `text/plain` and returns the text
 as is. Both run the same `_generate` loop, so model order, attempts, backoff, status
 classification, deadline and thought-part filtering cannot drift apart. Expected failures are
-returned as `GeminiFailure`, never raised. The API key is only sent in the `x-goog-api-key`
-header; it never appears in results, details, exceptions or logs, and request bodies are never
-logged. This is the only module under `backend/app` that knows the Gemini endpoint.
+returned as `GeminiFailure`, never raised. In "google" mode the API key is only sent in the
+`x-goog-api-key` header; in "vertex" mode a short-lived service account token is sent in
+`Authorization: Bearer`. Neither the key nor the token appears in results, details, exceptions
+or logs, and request bodies are never logged. This is the only module under `backend/app` that
+knows the Gemini and Vertex AI endpoints.
 """
 
 from __future__ import annotations
 
 import asyncio
+import base64
+import functools
+import hashlib
 import json
 import re
+import threading
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
@@ -27,6 +33,8 @@ import httpx2
 from app.ai.settings import GeminiConfig
 
 ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
+VERTEX_HOST = "aiplatform.googleapis.com"
+VERTEX_SCOPE = "https://www.googleapis.com/auth/cloud-platform"
 _MAX_REASON_CHARS = 200
 
 FailureCode = Literal["PROVIDER_UNAVAILABLE", "OUTPUT_PARSE_FAILED", "RATE_LIMITED", "TIMEOUT"]
@@ -101,6 +109,109 @@ GeminiTextResult = GeminiTextOk | GeminiFailure
 Sleep = Callable[[float], Awaitable[object]]
 
 
+class TokenError(Exception):
+    """A Vertex access token could not be obtained.
+
+    `transient` is True for network trouble (worth a retry) and False for bad credentials. The
+    message is fixed text on purpose: the underlying error can quote credential material.
+    """
+
+    def __init__(self, *, transient: bool) -> None:
+        super().__init__("could not get a Vertex AI access token")
+        self.transient = transient
+
+
+TokenProvider = Callable[[GeminiConfig], Awaitable[str]]
+
+_credentials_cache: dict[str, Any] = {}
+_credentials_lock = threading.Lock()
+_REFRESH_TIMEOUT_S = 10.0
+_google_request: Any = None
+
+
+def _cache_key(config: GeminiConfig) -> str:
+    return hashlib.sha256(config.credentials_b64.encode()).hexdigest()
+
+
+def _load_credentials(config: GeminiConfig) -> Any:
+    """Service account from `credentials_b64`, else Application Default Credentials."""
+    from google.oauth2 import service_account
+
+    if config.credentials_b64:
+        info = json.loads(base64.b64decode(config.credentials_b64))
+        return service_account.Credentials.from_service_account_info(info, scopes=[VERTEX_SCOPE])
+    import google.auth
+
+    credentials, _ = google.auth.default(scopes=[VERTEX_SCOPE])
+    return credentials
+
+
+def _cached_token(config: GeminiConfig) -> str | None:
+    """The cached token while it is valid, else None. Never blocks, never touches the network."""
+    credentials = _credentials_cache.get(_cache_key(config))
+    token = getattr(credentials, "token", None)
+    if credentials is not None and credentials.valid and isinstance(token, str) and token:
+        return token
+    return None
+
+
+def _forget_credentials(config: GeminiConfig) -> None:
+    """Drop the cached credentials, e.g. after the server rejected their token with a 401."""
+    with _credentials_lock:
+        _credentials_cache.pop(_cache_key(config), None)
+
+
+def _blocking_token(config: GeminiConfig) -> str:
+    """Return a valid access token, refreshing (network, bounded) only when it is near expiry."""
+    global _google_request
+    from google.auth.exceptions import RefreshError, TransportError
+    from google.auth.transport.requests import Request
+
+    key = _cache_key(config)
+    try:
+        with _credentials_lock:
+            credentials = _credentials_cache.get(key)
+            if credentials is None:
+                credentials = _credentials_cache[key] = _load_credentials(config)
+            if not credentials.valid:
+                if _google_request is None:
+                    _google_request = Request()
+                # google-auth's own default is 120 s, far beyond an AI request's budget.
+                credentials.refresh(functools.partial(_google_request, timeout=_REFRESH_TIMEOUT_S))
+            token = credentials.token
+    except TransportError:
+        raise TokenError(transient=True) from None
+    except RefreshError as error:
+        # A 5xx or 429 from the token endpoint is retryable and says nothing about the key.
+        raise TokenError(transient=bool(getattr(error, "retryable", False))) from None
+    except Exception:  # noqa: BLE001 - bad base64/JSON/key; the text may hold credentials
+        raise TokenError(transient=False) from None
+    if not isinstance(token, str) or not token:
+        raise TokenError(transient=False)
+    return token
+
+
+async def default_token_provider(config: GeminiConfig) -> str:
+    """Cached token on the event loop; only a refresh (blocking google-auth) uses a thread."""
+    cached = _cached_token(config)
+    if cached is not None:
+        return cached
+    return await asyncio.to_thread(_blocking_token, config)
+
+
+def _generate_url(config: GeminiConfig, model: str) -> str:
+    name = quote(model, safe="")
+    if config.provider != "vertex":
+        return f"{ENDPOINT}/{name}:generateContent"
+    location = quote(config.location, safe="")
+    host = VERTEX_HOST if config.location == "global" else f"{location}-{VERTEX_HOST}"
+    project = quote(config.project, safe="")
+    return (
+        f"https://{host}/v1/projects/{project}/locations/{location}"
+        f"/publishers/google/models/{name}:generateContent"
+    )
+
+
 @dataclass(frozen=True)
 class _Attempt:
     kind: Literal["ok", "retry", "next-model", "fatal"]
@@ -158,6 +269,7 @@ async def _attempt_once(
     request: GeminiRequest,
     config: GeminiConfig,
     timeout_ms: float,
+    token_provider: TokenProvider,
 ) -> _Attempt:
     is_text = request.response_format == "text"
     generation_config: dict[str, Any] = {
@@ -171,10 +283,29 @@ async def _attempt_once(
         "contents": [{"role": "user", "parts": [{"text": request.prompt}]}],
         "generationConfig": generation_config,
     }
+    headers = {"Content-Type": "application/json"}
+    if config.provider == "vertex":
+        loop = asyncio.get_running_loop()
+        token_started = loop.time()
+        try:
+            token = await asyncio.wait_for(token_provider(config), timeout_ms / 1000)
+            headers["Authorization"] = f"Bearer {token}"
+            # What the token took comes out of this attempt's budget.
+            timeout_ms = max(timeout_ms - (loop.time() - token_started) * 1000, 1.0)
+        except TimeoutError:
+            return _Attempt("next-model", "timeout")
+        except TokenError as error:
+            if error.transient:
+                return _Attempt("retry", "could not reach Google to get an access token")
+            return _Attempt(
+                "fatal", "Vertex AI credentials could not be used (check the service account)"
+            )
+    else:
+        headers["x-goog-api-key"] = config.api_key
     try:
         response = await client.post(
-            f"{ENDPOINT}/{quote(model, safe='')}:generateContent",
-            headers={"Content-Type": "application/json", "x-goog-api-key": config.api_key},
+            _generate_url(config, model),
+            headers=headers,
             content=json.dumps(payload),
             timeout=timeout_ms / 1000,
         )
@@ -246,12 +377,15 @@ async def generate_json(
     client: httpx2.AsyncClient | None = None,
     sleep: Sleep = asyncio.sleep,
     monotonic: Callable[[], float] = time.monotonic,
+    token_provider: TokenProvider = default_token_provider,
 ) -> GeminiResult:
     """Generate a JSON response, trying each configured model in order.
 
     `sleep` receives seconds (like `asyncio.sleep`). Returns parsed, unvalidated JSON.
     """
-    outcome = await _run(_with_format(request, "json"), config, client, sleep, monotonic)
+    outcome = await _run(
+        _with_format(request, "json"), config, client, sleep, monotonic, token_provider
+    )
     if isinstance(outcome, GeminiFailure):
         return outcome
     return GeminiOk(
@@ -269,6 +403,7 @@ async def generate_text(
     client: httpx2.AsyncClient | None = None,
     sleep: Sleep = asyncio.sleep,
     monotonic: Callable[[], float] = time.monotonic,
+    token_provider: TokenProvider = default_token_provider,
 ) -> GeminiTextResult:
     """Generate plain text, trying each configured model in order.
 
@@ -276,7 +411,9 @@ async def generate_text(
     The text is returned exactly as Gemini sent it. A failure is never `OUTPUT_PARSE_FAILED`,
     because nothing is parsed.
     """
-    outcome = await _run(_with_format(request, "text"), config, client, sleep, monotonic)
+    outcome = await _run(
+        _with_format(request, "text"), config, client, sleep, monotonic, token_provider
+    )
     if isinstance(outcome, GeminiFailure):
         return outcome
     return GeminiTextOk(
@@ -294,12 +431,13 @@ async def _run(
     client: httpx2.AsyncClient | None,
     sleep: Sleep,
     monotonic: Callable[[], float],
+    token_provider: TokenProvider,
 ) -> _Success | GeminiFailure:
     """Run `_generate` with the caller's client, or with one opened (and closed) here."""
     if client is not None:
-        return await _generate(request, config, client, sleep, monotonic)
+        return await _generate(request, config, client, sleep, monotonic, token_provider)
     async with httpx2.AsyncClient() as own_client:
-        return await _generate(request, config, own_client, sleep, monotonic)
+        return await _generate(request, config, own_client, sleep, monotonic, token_provider)
 
 
 async def _generate(
@@ -308,8 +446,10 @@ async def _generate(
     client: httpx2.AsyncClient,
     sleep: Sleep,
     monotonic: Callable[[], float],
+    token_provider: TokenProvider,
 ) -> _Success | GeminiFailure:
     start = monotonic()
+    token_reset = False
     failures: list[dict[str, Any]] = []
     saw_rate_limit = False
     saw_timeout_only = True
@@ -328,7 +468,7 @@ async def _generate(
                 stop_all = True
                 break
             result = await _attempt_once(
-                client, model, request, config, min(config.timeout_ms, remaining)
+                client, model, request, config, min(config.timeout_ms, remaining), token_provider
             )
             if result.kind == "ok" and result.usage is not None:
                 return _Success(
@@ -347,6 +487,12 @@ async def _generate(
             if is_json and "not valid JSON" in result.reason:
                 saw_bad_json = True
 
+            if result.status == 401 and config.provider == "vertex" and not token_reset:
+                # The server refused a token we still thought valid: drop it, try once more.
+                token_reset = True
+                _forget_credentials(config)
+                if attempt < config.attempts_per_model:
+                    continue
             if result.kind == "fatal":
                 return GeminiFailure(
                     code="PROVIDER_UNAVAILABLE",

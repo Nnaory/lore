@@ -1,5 +1,17 @@
 locals {
-  ai_models = "gemini-3.5-flash-lite,gemini-3.7-flash,gemini-3.8-flash"
+  # Vertex: the two flash-lite models back each other up (both answered on the global endpoint).
+  ai_models_by_provider = {
+    google = "gemini-3.5-flash-lite,gemini-3.7-flash,gemini-3.8-flash"
+    vertex = "gemini-3.5-flash-lite,gemini-3.1-flash-lite"
+  }
+  ai_models = local.ai_models_by_provider[var.ai_provider]
+
+  # The animation agent writes code and a failed verification costs a retry (up to 4 calls), so on
+  # Vertex it gets the stronger flash model first and the lite one as a backup. Without this
+  # setting it would fall back to AI_MODEL (two lite models). Not set for google: unchanged there.
+  vertex_animation_params = var.ai_provider == "vertex" ? {
+    AI_ANIMATION_MODEL = "gemini-3.5-flash,gemini-3.5-flash-lite"
+  } : {}
 
   # The web container no longer calls Gemini (the AI pipeline lives in the API), so it gets
   # no AI_* settings and no key.
@@ -10,16 +22,21 @@ locals {
     var.site_address != "" ? { SITE_ADDRESS = var.site_address } : {}
   )
 
-  api_ssm_params = {
-    AI_PROVIDER    = "google"
-    AI_MODEL       = local.ai_models
-    AI_TIMEOUT_MS  = "300000"
-    AI_DEADLINE_MS = "300000"
-    PGHOST         = aws_db_instance.db.address
-    PGPORT         = tostring(aws_db_instance.db.port)
-    PGDATABASE     = aws_db_instance.db.db_name
-    PGSSLMODE      = "require"
-  }
+  api_ssm_params = merge(
+    {
+      AI_PROVIDER           = var.ai_provider
+      AI_MODEL              = local.ai_models
+      AI_TIMEOUT_MS         = "300000"
+      AI_DEADLINE_MS        = "300000"
+      GOOGLE_CLOUD_PROJECT  = var.vertex_project
+      GOOGLE_CLOUD_LOCATION = var.vertex_location
+      PGHOST                = aws_db_instance.db.address
+      PGPORT                = tostring(aws_db_instance.db.port)
+      PGDATABASE            = aws_db_instance.db.db_name
+      PGSSLMODE             = "require"
+    },
+    local.vertex_animation_params
+  )
 }
 
 resource "aws_ssm_parameter" "web_env" {
@@ -72,6 +89,26 @@ resource "aws_ssm_parameter" "api_google_api_key" {
 
   tags = {
     Name      = "${local.name_prefix}-api-env-google_api_key"
+    Component = "api"
+  }
+}
+
+# Vertex AI service account key for the API: base64 of the key JSON on ONE line (render-env.sh
+# rejects multi-line values; ~3.1 KB fits the 4 KB Standard limit). Same pattern as the key
+# above: placeholder here, real value set by hand (docs/infra/09-runbook.md section 3.2b).
+resource "aws_ssm_parameter" "api_google_service_account_json_b64" {
+  name      = "/lore/${var.environment}/api/env/GOOGLE_SERVICE_ACCOUNT_JSON_B64"
+  type      = "SecureString"
+  tier      = "Standard"
+  value     = "__SET_ME__"
+  overwrite = true
+
+  lifecycle {
+    ignore_changes = [value]
+  }
+
+  tags = {
+    Name      = "${local.name_prefix}-api-env-google_service_account_json_b64"
     Component = "api"
   }
 }

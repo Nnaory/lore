@@ -35,6 +35,9 @@ yarn-error.log*
 .env*
 !.env.example
 
+# GCP service account keys (never commit)
+lore-api-key.json
+
 # vercel
 .vercel
 

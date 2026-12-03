@@ -59,6 +59,39 @@ variable "protect_data" {
   default     = true
 }
 
+variable "ai_provider" {
+  description = "AI backend for the API: google (AI Studio key) or vertex (Vertex AI service account). Switch to vertex only after GOOGLE_SERVICE_ACCOUNT_JSON_B64 is set in SSM (docs/infra/09-runbook.md section 3.2b); changing this default through a PR is the switch."
+  type        = string
+  default     = "google"
+
+  validation {
+    condition     = contains(["google", "vertex"], var.ai_provider)
+    error_message = "ai_provider must be google or vertex."
+  }
+}
+
+variable "vertex_project" {
+  description = "GCP project that Vertex AI calls are billed to (used when ai_provider is vertex)."
+  type        = string
+  default     = "filbert-test"
+
+  validation {
+    condition     = can(regex("^[a-z0-9][a-z0-9:.-]*$", var.vertex_project))
+    error_message = "vertex_project must be a GCP project id (lowercase letters, digits, hyphens)."
+  }
+}
+
+variable "vertex_location" {
+  description = "Vertex AI location. global serves both flash-lite models and was the fastest in testing."
+  type        = string
+  default     = "global"
+
+  validation {
+    condition     = can(regex("^[a-z0-9-]+$", var.vertex_location))
+    error_message = "vertex_location must be global or a region such as asia-south1."
+  }
+}
+
 variable "site_address" {
   description = "Optional domain name for Caddy TLS (empty serves HTTP on :80)."
   type        = string
